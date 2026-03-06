@@ -1,0 +1,20 @@
+{
+    "name": "Procdeg - Gestion des prescriptions",
+    "short_name": "Procdeg",
+    "description": "Application de gestion des prescriptions médicales",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#d1d1d1",
+    "theme_color": "#1e87f0",
+    "orientation": "any",
+    "icons": [
+        {
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231e87f0' width='100' height='100' rx='15'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>Rx</text></svg>",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ],
+    "categories": ["medical", "health", "productivity"],
+    "lang": "fr-FR"
+}

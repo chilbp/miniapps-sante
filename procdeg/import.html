@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procdeg - Import des donnees</title>
+    <link rel="stylesheet" href="vendor/css/pico.min.css">
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .import-container {
+            max-width: 700px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .import-nav {
+            padding: 0.75rem 1rem;
+            background: var(--pico-primary);
+            color: white;
+        }
+        .import-nav a {
+            color: white;
+            text-decoration: none;
+        }
+        .import-nav a:hover {
+            text-decoration: underline;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .tab-btn {
+            padding: 0.5rem 1.25rem;
+            background: #e0e0e0;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: #555;
+        }
+        .tab-btn:hover {
+            background: #d0d0d0;
+        }
+        .tab-btn[aria-selected="true"] {
+            background: var(--pico-primary);
+            color: #fff;
+            font-weight: 600;
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* Log */
+        .log-area {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            background: var(--pico-background-color);
+            border-radius: var(--radius-md);
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .log-area p { margin: 0.25rem 0; }
+        .log-ok { color: var(--color-success); }
+        .log-err { color: var(--color-danger); }
+        .log-info { color: var(--color-info); }
+
+        /* Actes editor */
+        .actes-category {
+            margin-bottom: 1rem;
+            border: 1px solid var(--pico-muted-border-color);
+            border-radius: var(--radius-md);
+        }
+        .actes-category-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: var(--pico-background-color);
+            border-radius: var(--radius-md) var(--radius-md) 0 0;
+        }
+        .actes-category-header input {
+            flex: 1;
+            margin: 0;
+            font-weight: 600;
+        }
+        .actes-items {
+            padding: 0.25rem 0.75rem 0.5rem;
+            list-style: none;
+            margin: 0;
+        }
+        .actes-items li {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0;
+        }
+        .actes-items li input {
+            flex: 1;
+            margin: 0;
+            font-size: 0.85rem;
+            padding: 0.3rem 0.5rem;
+        }
+        .btn-icon-sm {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0.2rem 0.4rem;
+            font-size: 0.85rem;
+            color: var(--pico-color);
+            border-radius: var(--radius-sm);
+        }
+        .btn-icon-sm:hover { background: var(--pico-background-color); }
+        .btn-icon-sm.danger { color: var(--color-danger); }
+        .add-row {
+            padding: 0.25rem 0.75rem 0.5rem;
+        }
+        .btn-add-item {
+            background: none;
+            border: 1px dashed #aaa;
+            cursor: pointer;
+            padding: 0.3rem 0.75rem;
+            font-size: 0.8rem;
+            color: #666;
+            border-radius: var(--radius-sm);
+            width: 100%;
+        }
+        .btn-add-item:hover {
+            border-color: var(--pico-primary);
+            color: var(--pico-primary);
+        }
+        .btn-group-import {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        /* Files table */
+        .files-table {
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+        }
+        .files-table td, .files-table th {
+            padding: 0.4rem 0.6rem;
+        }
+        .btn-dl {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            border-radius: var(--radius-sm);
+            color: var(--pico-primary);
+            text-decoration: none;
+        }
+        .btn-dl:hover {
+            background: var(--pico-primary-focus);
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <nav class="import-nav">
+        <a href="index.html"><i class="fa-solid fa-arrow-left"></i> Retour a Procdeg</a>
+    </nav>
+
+    <div class="import-container">
+        <h1>Import des donnees</h1>
+
+        <!-- Tabs -->
+        <div class="tabs" role="tablist">
+            <button class="tab-btn" role="tab" aria-selected="true" data-tab="meds">
+                <i class="fa-solid fa-pills"></i> Medicaments
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="actes">
+                <i class="fa-solid fa-hand-holding-medical"></i> Actes de soins
+            </button>
+        </div>
+
+        <!-- Tab: Medicaments -->
+        <div id="tab-meds" class="tab-panel active" role="tabpanel">
+
+            <!-- Etat : chargement auto en cours -->
+            <section id="meds-auto-loading">
+                <p><i class="fa-solid fa-spinner fa-spin"></i> Chargement automatique de la base de medicaments...</p>
+                <progress id="progress-bar" value="0" max="100"></progress>
+            </section>
+
+            <!-- Etat : deja charge / succes -->
+            <section id="meds-loaded" class="hidden">
+                <p><i class="fa-solid fa-circle-check" style="color:var(--color-success)"></i>
+                   <strong id="meds-loaded-count"></strong> medicaments charges dans la base locale.</p>
+            </section>
+
+            <!-- Import manuel (visible apres echec auto ou pour mise a jour) -->
+            <section id="meds-manual" class="hidden">
+                <h3>Importer les medicaments</h3>
+
+                <p>Selectionnez le fichier <code>data/prescriptibles.json</code> fourni avec l'application,
+                   ou les fichiers telecharges depuis la BDPM :</p>
+
+                <table class="files-table">
+                    <thead><tr><th>Fichier</th><th>Description</th><th></th></tr></thead>
+                    <tbody>
+                        <tr>
+                            <td><code>CIS_bdpm.txt</code></td>
+                            <td>Liste des specialites (obligatoire)</td>
+                            <td><a href="https://base-donnees-publique.medicaments.gouv.fr/index.php/download/file/CIS_bdpm.txt"
+                                   target="_blank" rel="noopener" class="btn-dl" title="Telecharger depuis la BDPM">
+                                   <i class="fa-solid fa-download"></i></a></td>
+                        </tr>
+                        <tr>
+                            <td><code>CIS_CIP_Dispo_Spec.txt</code></td>
+                            <td>Alertes de disponibilite (optionnel)</td>
+                            <td><a href="https://base-donnees-publique.medicaments.gouv.fr/index.php/download/file/CIS_CIP_Dispo_Spec.txt"
+                                   target="_blank" rel="noopener" class="btn-dl" title="Telecharger depuis la BDPM">
+                                   <i class="fa-solid fa-download"></i></a></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <input type="file" id="file-input" accept=".json,.txt" multiple>
+            </section>
+
+            <!-- Bouton pour re-importer si deja charge -->
+            <button type="button" class="secondary" id="btn-meds-update" style="margin-top:1rem; display:none">
+                <i class="fa-solid fa-rotate"></i> Mettre a jour les medicaments
+            </button>
+
+            <div id="log-meds" class="log-area"></div>
+        </div>
+
+        <!-- Tab: Actes de soins -->
+        <div id="tab-actes" class="tab-panel" role="tabpanel">
+            <p>Personnalisez les actes de soins disponibles dans la recherche.</p>
+
+            <div id="actes-editor"></div>
+
+            <button type="button" class="secondary" id="btn-add-category">
+                <i class="fa-solid fa-plus"></i> Ajouter une categorie
+            </button>
+
+            <div class="btn-group-import">
+                <button type="button" id="btn-save-actes">
+                    <i class="fa-solid fa-floppy-disk"></i> Enregistrer
+                </button>
+                <button type="button" class="secondary" id="btn-export-actes">
+                    <i class="fa-solid fa-download"></i> Exporter
+                </button>
+                <button type="button" class="secondary" id="btn-import-actes">
+                    <i class="fa-solid fa-upload"></i> Importer
+                </button>
+                <button type="button" class="secondary contrast" id="btn-reset-actes">
+                    <i class="fa-solid fa-rotate-left"></i> Reinitialiser
+                </button>
+                <input type="file" id="actes-file-input" accept=".json" hidden>
+            </div>
+
+            <div id="log-actes" class="log-area" style="margin-top:1rem"></div>
+        </div>
+    </div>
+
+    <script src="vendor/js/dexie.min.js"></script>
+    <script src="js/db.js"></script>
+    <script>
+    (function() {
+        // ==================== TABS ====================
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(function(b) { b.setAttribute('aria-selected', 'false'); });
+            document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+            var btn = document.querySelector('.tab-btn[data-tab="' + tabName + '"]');
+            if (btn) btn.setAttribute('aria-selected', 'true');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() { switchTab(btn.dataset.tab); });
+        });
+
+        // Open actes tab directly via #actes hash
+        if (location.hash === '#actes') switchTab('actes');
+
+        // ==================== LOG HELPERS ====================
+
+        function logTo(areaId, msg, type) {
+            var area = document.getElementById(areaId);
+            var p = document.createElement('p');
+            p.textContent = msg;
+            if (type) p.classList.add('log-' + type);
+            area.appendChild(p);
+            area.scrollTop = area.scrollHeight;
+        }
+
+        // ==================== MEDICATIONS TAB ====================
+
+        var progressBar = document.getElementById('progress-bar');
+        var autoLoadingEl = document.getElementById('meds-auto-loading');
+        var loadedEl = document.getElementById('meds-loaded');
+        var manualEl = document.getElementById('meds-manual');
+        var updateBtn = document.getElementById('btn-meds-update');
+
+        function showMedsLoaded(count) {
+            autoLoadingEl.classList.add('hidden');
+            manualEl.classList.add('hidden');
+            loadedEl.classList.remove('hidden');
+            document.getElementById('meds-loaded-count').textContent = count;
+            updateBtn.style.display = '';
+        }
+
+        function showMedsManual() {
+            autoLoadingEl.classList.add('hidden');
+            manualEl.classList.remove('hidden');
+        }
+
+        function readFileAsText(file, encoding) {
+            return new Promise(function(resolve, reject) {
+                var reader = new FileReader();
+                reader.onload = function() { resolve(reader.result); };
+                reader.onerror = function() { reject(reader.error); };
+                reader.readAsText(file, encoding || 'UTF-8');
+            });
+        }
+
+        function parseCisBdpm(text) {
+            var lines = text.split('\n');
+            var medications = [];
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                if (!line) continue;
+                var cols = line.split('\t');
+                if (cols.length < 4) continue;
+                var voies = cols[3].split(';').map(function(v) { return v.trim(); }).filter(Boolean);
+                medications.push({
+                    cis: cols[0].trim(),
+                    nom: cols[1].trim(),
+                    forme: cols[2].trim(),
+                    voies: voies,
+                    search: cols[1].trim().toLowerCase(),
+                    subtitle: cols[2].trim(),
+                    domaine: 'Specialites pharmaceutiques'
+                });
+            }
+            return medications;
+        }
+
+        function parseDispoSpec(text) {
+            var lines = text.split('\n');
+            var dispo = {};
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                if (!line) continue;
+                var cols = line.split('\t');
+                if (cols.length < 4) continue;
+                var cis = cols[0].trim();
+                if (!dispo[cis]) {
+                    var code = parseInt(cols[2], 10);
+                    if (code <= 3) {
+                        dispo[cis] = {
+                            alerte: cols[3].trim(),
+                            alerte_class: code === 2 ? 'warning' : 'danger'
+                        };
+                    }
+                }
+            }
+            return dispo;
+        }
+
+        function applyDispo(medications, dispo) {
+            var count = 0;
+            for (var i = 0; i < medications.length; i++) {
+                var d = dispo[medications[i].cis];
+                if (d) {
+                    medications[i].alerte = d.alerte;
+                    medications[i].alerte_class = d.alerte_class;
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        async function importMedications(data) {
+            if (!data.medications) {
+                throw new Error('Format invalide : champ medications manquant');
+            }
+            logTo('log-meds', 'Import de ' + data.medications.length + ' medicaments...', 'info');
+            var result = await database.loadMedicationsFromData(data, function(progress) {
+                progressBar.value = progress;
+            });
+            logTo('log-meds', result.medications + ' medicaments importes', 'ok');
+            if (data.version) {
+                logTo('log-meds', 'Version : ' + data.version, 'info');
+            }
+            showMedsLoaded(result.medications);
+        }
+
+        // Auto-load on startup
+        (async function() {
+            // Check if already loaded
+            var hasMeds = await database.hasMedications();
+            if (hasMeds) {
+                var count = await database.countMedications();
+                logTo('log-meds', count + ' medicaments deja presents dans la base locale', 'info');
+                showMedsLoaded(count);
+                return;
+            }
+
+            // Try auto-fetch
+            try {
+                var response = await fetch('data/prescriptibles.json');
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                logTo('log-meds', 'Chargement de prescriptibles.json...', 'info');
+                var data = await response.json();
+                await importMedications(data);
+            } catch (err) {
+                logTo('log-meds', 'Chargement automatique impossible, import manuel necessaire', 'info');
+                showMedsManual();
+            }
+        })();
+
+        // "Mettre a jour" button reveals manual section
+        updateBtn.addEventListener('click', function() {
+            loadedEl.classList.add('hidden');
+            updateBtn.style.display = 'none';
+            showMedsManual();
+        });
+
+        // Manual file input — accepts JSON, or one/multiple .txt files
+        document.getElementById('file-input').addEventListener('change', async function(e) {
+            var files = Array.from(e.target.files);
+            if (!files.length) return;
+
+            try {
+                progressBar.value = 0;
+                progressBar.classList.remove('hidden');
+
+                // Single JSON file
+                var jsonFile = files.find(function(f) { return f.name.endsWith('.json'); });
+                if (jsonFile) {
+                    logTo('log-meds', 'Lecture de ' + jsonFile.name + '...', 'info');
+                    var text = await jsonFile.text();
+                    var data = JSON.parse(text);
+                    await importMedications(data);
+                    return;
+                }
+
+                // TXT files from BDPM
+                var cisFile = files.find(function(f) { return f.name.toLowerCase().indexOf('cis_bdpm') !== -1; });
+                var dispoFile = files.find(function(f) { return f.name.toLowerCase().indexOf('dispo') !== -1; });
+
+                if (!cisFile) {
+                    if (files.length === 1 && files[0].name.endsWith('.txt')) {
+                        cisFile = files[0];
+                    } else {
+                        throw new Error('Fichier CIS_bdpm.txt non trouve parmi les fichiers selectionnes');
+                    }
+                }
+
+                logTo('log-meds', 'Lecture de ' + cisFile.name + '...', 'info');
+                var cisText = await readFileAsText(cisFile, 'ISO-8859-15');
+                var medications = parseCisBdpm(cisText);
+                logTo('log-meds', medications.length + ' medicaments lus', 'info');
+
+                if (dispoFile) {
+                    logTo('log-meds', 'Lecture de ' + dispoFile.name + '...', 'info');
+                    var dispoText = await readFileAsText(dispoFile, 'ISO-8859-15');
+                    var dispo = parseDispoSpec(dispoText);
+                    var alertCount = applyDispo(medications, dispo);
+                    logTo('log-meds', alertCount + ' alertes de disponibilite appliquees', 'info');
+                }
+
+                await importMedications({
+                    version: '1.0',
+                    generated: new Date().toISOString(),
+                    medications: medications
+                });
+            } catch (importErr) {
+                logTo('log-meds', 'Erreur : ' + importErr.message, 'err');
+            }
+        });
+
+        // ==================== ACTES TAB ====================
+
+        var editorEl = document.getElementById('actes-editor');
+        var defaultActesUrl = 'data/actes.json';
+
+        var DEFAULT_ACTES = { categories: [
+            { nom: "Kinésithérapie", items: ["PEC post PTH / ostéosynthèse fracture fémur", "PEC post PTG", "PEC post AVC", "Rééducation marche / équilibre", "Renforcement musculaire", "Mobilisations passives", "Kiné respiratoire"] },
+            { nom: "Ergothérapie", items: ["Rééducation membre supérieur", "Rééducation négligence / cognitive", "Economie rachidienne", "Rééducation AVQ", "VAD", "Bains écossais"] },
+            { nom: "Orthophonie", items: ["Bilan langage", "Bilan voix", "Bilan déglutition", "Bilan dysarthrie"] },
+            { nom: "Neuropsy", items: ["Bilan cognitif", "PEC troubles humeur / anxiété"] },
+            { nom: "APA", items: ["Rééducation marche dans établissement", "Escaliers", "Vitesse marche / posture"] },
+            { nom: "Diététique", items: ["Consultation diététique"] },
+            { nom: "Assistante sociale", items: ["Prise en charge sociale"] },
+            { nom: "Infirmier", items: ["Surveillance TA / FC / Température", "Surveillance glycémie", "Surveillance saturation O2"] }
+        ]};
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function renderEditor(categories) {
+            editorEl.innerHTML = '';
+            categories.forEach(function(cat, ci) {
+                var div = document.createElement('div');
+                div.className = 'actes-category';
+                div.dataset.index = ci;
+
+                var header = document.createElement('div');
+                header.className = 'actes-category-header';
+
+                var nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.value = cat.nom;
+                nameInput.dataset.ci = ci;
+                nameInput.setAttribute('aria-label', 'Nom de la categorie');
+
+                var delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn-icon-sm danger';
+                delBtn.title = 'Supprimer la categorie';
+                delBtn.innerHTML = '<i class="fa-solid fa-trash"></i>';
+                delBtn.addEventListener('click', function() {
+                    if (confirm('Supprimer la categorie "' + cat.nom + '" et tous ses actes ?')) {
+                        categories.splice(ci, 1);
+                        renderEditor(categories);
+                    }
+                });
+
+                header.appendChild(nameInput);
+                header.appendChild(delBtn);
+                div.appendChild(header);
+
+                var ul = document.createElement('ul');
+                ul.className = 'actes-items';
+
+                cat.items.forEach(function(item, ii) {
+                    var li = document.createElement('li');
+
+                    var input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = item;
+                    input.dataset.ci = ci;
+                    input.dataset.ii = ii;
+                    input.setAttribute('aria-label', 'Nom de l\'acte');
+
+                    var delItemBtn = document.createElement('button');
+                    delItemBtn.type = 'button';
+                    delItemBtn.className = 'btn-icon-sm danger';
+                    delItemBtn.title = 'Supprimer';
+                    delItemBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                    delItemBtn.addEventListener('click', function() {
+                        cat.items.splice(ii, 1);
+                        renderEditor(categories);
+                    });
+
+                    li.appendChild(input);
+                    li.appendChild(delItemBtn);
+                    ul.appendChild(li);
+                });
+
+                div.appendChild(ul);
+
+                var addRow = document.createElement('div');
+                addRow.className = 'add-row';
+                var addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.className = 'btn-add-item';
+                addBtn.innerHTML = '<i class="fa-solid fa-plus"></i> Ajouter un acte';
+                addBtn.addEventListener('click', function() {
+                    cat.items.push('');
+                    renderEditor(categories);
+                    // Focus the new input
+                    var inputs = editorEl.querySelectorAll('.actes-category[data-index="' + ci + '"] .actes-items input');
+                    if (inputs.length) inputs[inputs.length - 1].focus();
+                });
+                addRow.appendChild(addBtn);
+                div.appendChild(addRow);
+
+                editorEl.appendChild(div);
+            });
+
+            // Sync input changes back to categories array
+            editorEl.querySelectorAll('.actes-category-header input').forEach(function(input) {
+                input.addEventListener('input', function() {
+                    categories[parseInt(input.dataset.ci)].nom = input.value;
+                });
+            });
+            editorEl.querySelectorAll('.actes-items input').forEach(function(input) {
+                input.addEventListener('input', function() {
+                    categories[parseInt(input.dataset.ci)].items[parseInt(input.dataset.ii)] = input.value;
+                });
+            });
+
+            window._actesCategories = categories;
+        }
+
+        function getEditorData() {
+            var cats = window._actesCategories || [];
+            // Filter out empty entries
+            return cats
+                .map(function(c) {
+                    return {
+                        nom: c.nom.trim(),
+                        items: c.items.map(function(i) { return i.trim(); }).filter(Boolean)
+                    };
+                })
+                .filter(function(c) { return c.nom && c.items.length > 0; });
+        }
+
+        async function loadActesFromSource() {
+            try {
+                var response = await fetch(defaultActesUrl);
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return await response.json();
+            } catch (err) {
+                return DEFAULT_ACTES;
+            }
+        }
+
+        // Load actes into editor
+        async function loadActesEditor() {
+            var hasActes = await database.hasActes();
+            if (hasActes) {
+                var categories = await database.getActesGrouped();
+                renderEditor(categories);
+                logTo('log-actes', categories.length + ' categories chargees depuis IndexedDB', 'info');
+            } else {
+                var data = await loadActesFromSource();
+                var count = await database.loadActesFromData(data);
+                logTo('log-actes', count + ' actes charges (valeurs par defaut)', 'ok');
+                var categories = await database.getActesGrouped();
+                renderEditor(categories);
+            }
+        }
+
+        loadActesEditor();
+
+        // Save
+        document.getElementById('btn-save-actes').addEventListener('click', async function() {
+            try {
+                var categories = getEditorData();
+                var count = await database.loadActesFromData({ categories: categories });
+                logTo('log-actes', count + ' actes enregistres', 'ok');
+            } catch (err) {
+                logTo('log-actes', 'Erreur : ' + err.message, 'err');
+            }
+        });
+
+        // Add category
+        document.getElementById('btn-add-category').addEventListener('click', function() {
+            var cats = window._actesCategories || [];
+            cats.push({ nom: '', items: [''] });
+            renderEditor(cats);
+            // Focus the new category name input
+            var headers = editorEl.querySelectorAll('.actes-category-header input');
+            if (headers.length) headers[headers.length - 1].focus();
+        });
+
+        // Export
+        document.getElementById('btn-export-actes').addEventListener('click', async function() {
+            try {
+                var data = await database.exportActes();
+                var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'actes.json';
+                a.click();
+                URL.revokeObjectURL(url);
+                logTo('log-actes', 'Actes exportes', 'ok');
+            } catch (err) {
+                logTo('log-actes', 'Erreur : ' + err.message, 'err');
+            }
+        });
+
+        // Import
+        document.getElementById('btn-import-actes').addEventListener('click', function() {
+            document.getElementById('actes-file-input').click();
+        });
+
+        document.getElementById('actes-file-input').addEventListener('change', async function(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+
+            try {
+                var text = await file.text();
+                var data = JSON.parse(text);
+                if (!data.categories) throw new Error('Format invalide : champ categories manquant');
+                var count = await database.loadActesFromData(data);
+                logTo('log-actes', count + ' actes importes depuis ' + file.name, 'ok');
+                var categories = await database.getActesGrouped();
+                renderEditor(categories);
+            } catch (err) {
+                logTo('log-actes', 'Erreur : ' + err.message, 'err');
+            }
+            e.target.value = '';
+        });
+
+        // Reset to defaults
+        document.getElementById('btn-reset-actes').addEventListener('click', async function() {
+            if (!confirm('Reinitialiser les actes par defaut ? Les personnalisations seront perdues.')) return;
+
+            try {
+                var data = await loadActesFromSource();
+                var count = await database.loadActesFromData(data);
+                logTo('log-actes', count + ' actes reinitialises', 'ok');
+                var categories = await database.getActesGrouped();
+                renderEditor(categories);
+            } catch (err) {
+                logTo('log-actes', 'Erreur : ' + err.message, 'err');
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

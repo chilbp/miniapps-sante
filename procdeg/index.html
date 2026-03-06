@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e87f0">
+    <meta name="description" content="Application de gestion des prescriptions médicales - Mode hors ligne">
+    <title>Procdeg - Gestion des prescriptions</title>
+
+    <!-- CSS - Local dependencies -->
+    <link rel="stylesheet" href="vendor/css/pico.min.css">
+    <link rel="stylesheet" href="vendor/css/autocomplete.css">
+
+    <!-- CSS - App styles -->
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/print.css" media="print">
+
+    <!-- Font Awesome (CDN car trop volumineux en local) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Toast Container -->
+    <div id="toast-container" aria-live="polite" aria-label="Notifications"></div>
+
+    <!-- Header / Navbar -->
+    <header class="navbar no-print">
+        <div class="container">
+            <nav class="navbar-left" id="nav-left" aria-label="Actions">
+                <!-- Rempli dynamiquement selon la page -->
+            </nav>
+
+            <nav class="navbar-center" aria-label="Navigation principale">
+                <button type="button" class="nav-btn" data-page="prescrire" aria-current="page">
+                    <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
+                    <span>Prescrire</span>
+                </button>
+                <button type="button" class="nav-btn" data-page="imprimer">
+                    <i class="fa-solid fa-print" aria-hidden="true"></i>
+                    <span>Imprimer</span>
+                </button>
+            </nav>
+
+            <nav class="navbar-right" aria-label="Utilisateur">
+                <span id="user-name" class="user-info">Prescripteur</span>
+                <a href="import.html" class="btn-icon" aria-label="Import des données" title="Import des données">
+                    <i class="fa-solid fa-database" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="btn-icon" id="btn-settings" aria-label="Paramètres">
+                    <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn-icon" id="btn-help" aria-label="Aide" title="Aide (F1)">
+                    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+
+        <!-- Loading Page -->
+        <section id="loading-page" class="loading-overlay" aria-busy="true">
+            <div class="container text-center">
+                <h2>Chargement de Procdeg</h2>
+                <progress id="loading-progress" value="0" max="100"></progress>
+                <p id="loading-status">Initialisation...</p>
+            </div>
+        </section>
+
+        <!-- Page Prescrire -->
+        <section id="page-prescrire" class="page" aria-labelledby="titre-patient" hidden>
+            <!-- Patients List -->
+            <section id="patients-list" class="patients-list-section">
+                <div class="patients-list-header">
+                    <h3>Patients en cours (<span id="patients-count">0</span>)</h3>
+                    <button type="button" class="btn-sm" id="btn-new-patient">
+                        <i class="fa-solid fa-plus"></i> Nouveau
+                    </button>
+                </div>
+                <ul id="patients-list-items" class="patients-list">
+                    <!-- Items générés dynamiquement -->
+                </ul>
+                <!-- Patient Search -->
+                <div id="autocomplete-patient" class="autocomplete-container"></div>
+            </section>
+
+            <!-- Patient Form (Collapsible) -->
+            <article class="form-section collapsible" id="patient-form-section">
+                <header class="collapsible-header" id="patient-header">
+                    <span class="chevron">▼</span>
+                    <span id="patient-summary">Nouveau Patient</span>
+                    <button type="button" class="btn-sm" id="btn-edit-patient">Modifier</button>
+                </header>
+                <div class="collapsible-content" id="patient-form-content">
+                <form id="patientForm">
+                    <input type="hidden" name="patient_id" id="patient_id" value="">
+
+                    <h2 id="titre-patient" class="sr-only">Nouveau Patient</h2>
+
+                    <div class="form-grid form-grid-2">
+                        <!-- Left Column -->
+                        <div>
+                            <label for="nom-patient">
+                                Nom
+                                <input type="text" name="nom_patient" id="nom-patient"
+                                       autocomplete="off" required aria-required="true">
+                            </label>
+
+                            <label for="prenom-patient">
+                                Prénom(s)
+                                <input type="text" name="prenom_patient" id="prenom-patient"
+                                       autocomplete="off" required aria-required="true">
+                            </label>
+
+                            <div class="form-grid form-grid-2">
+                                <label for="ddn">
+                                    Date de naissance
+                                    <input type="date" name="ddn" id="ddn" required aria-required="true">
+                                </label>
+
+                                <label for="sexe">
+                                    Sexe
+                                    <select name="sexe" id="sexe">
+                                        <option value="Homme">Homme</option>
+                                        <option value="Femme">Femme</option>
+                                        <option value="Indéterminé">Indéterminé</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <label for="historique">
+                                Prescriptions
+                                <select name="historique" id="historique">
+                                    <option value="">Aucune prescription</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <!-- Right Column -->
+                        <div>
+                            <label for="commentaire-patient">
+                                Commentaire
+                                <textarea name="commentaire" id="commentaire-patient" rows="6"
+                                          placeholder="Notes sur le patient..."></textarea>
+                            </label>
+                        </div>
+                    </div>
+                </form>
+                </div>
+            </article>
+
+            <!-- Prescriptions -->
+            <section class="page-section" aria-labelledby="prescriptions-heading">
+                <div id="autocomplete-presc" class="mb-md"></div>
+                <div class="prescriptions-header">
+                    <div id="statut-ordonnance" role="status" aria-live="polite"></div>
+                    <span id="prescriptions-count">Prescriptions (0 médicament)</span>
+                </div>
+                <ul id="presc-items" data-sortable role="list" aria-label="Liste des prescriptions">
+                    <!-- Prescription items added dynamically -->
+                </ul>
+            </section>
+        </section>
+
+        <!-- Page Imprimer -->
+        <section id="page-imprimer" class="page" aria-labelledby="imprimer-heading" hidden>
+            <h1 id="imprimer-heading" class="sr-only">Liste des patients</h1>
+
+            <!-- Non signés -->
+            <section class="page-section" aria-labelledby="nonsigne-heading">
+                <div class="section-header">
+                    <span class="badge badge-warning">En cours</span>
+                    <h2 id="nonsigne-heading" class="sr-only">Prescriptions en cours</h2>
+                </div>
+                <div class="patients-table">
+                    <table role="grid">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nom</th>
+                                <th scope="col">Date dernière prescription</th>
+                                <th scope="col" class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-nonsigne">
+                            <!-- Rows added dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Signés -->
+            <section class="page-section" aria-labelledby="signe-heading">
+                <div class="section-header">
+                    <span class="badge badge-success">Validé</span>
+                    <h2 id="signe-heading" class="sr-only">Prescriptions validées</h2>
+                </div>
+                <div class="patients-table">
+                    <table role="grid">
+                        <thead>
+                            <tr>
+                                <th scope="col">
+                                    <input type="checkbox" id="select-all" aria-label="Sélectionner tous">
+                                </th>
+                                <th scope="col">Nom</th>
+                                <th scope="col">Date dernière prescription</th>
+                                <th scope="col" class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-signe">
+                            <!-- Rows added dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Archivés -->
+            <section class="page-section" aria-labelledby="archive-heading">
+                <div class="section-header">
+                    <span class="badge badge-secondary">Archivé</span>
+                    <h2 id="archive-heading" class="sr-only">Patients archivés</h2>
+                </div>
+                <div class="patients-table">
+                    <table role="grid">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nom</th>
+                                <th scope="col">Date dernière prescription</th>
+                                <th scope="col" class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-archive">
+                            <!-- Rows added dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <!-- Print Area (hidden, used for printing) -->
+    <div id="print-area" class="print-only" aria-hidden="true"></div>
+
+    <!-- Dialog: Info Médicament (BDPM) -->
+    <dialog id="infoModal" aria-labelledby="info-title">
+        <article>
+            <header class="dialog-header">
+                <h2 id="info-title">Information médicament</h2>
+                <button type="button" class="dialog-close" data-close aria-label="Fermer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="dialog-body">
+                <iframe id="bdpm" src="" title="Notice du médicament"></iframe>
+            </div>
+        </article>
+    </dialog>
+
+    <!-- Dialog: Médicament -->
+    <dialog id="medocModal" aria-labelledby="medoc-title">
+        <article>
+            <header class="dialog-header">
+                <h2 id="medoc-title">
+                    <button type="button" class="btn-icon" id="btn-info-medoc" aria-label="Voir la notice">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    </button>
+                    <span id="specialite">Médicament</span>
+                </h2>
+                <button type="button" class="dialog-close" data-close aria-label="Fermer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="dialog-body">
+                <form id="medocForm">
+                    <input type="hidden" name="item_id" id="item_id" value="">
+                    <input type="hidden" name="cis" id="cis" value="">
+                    <input type="hidden" name="nom" id="nom" value="">
+
+                    <!-- Voie et Posologie -->
+                    <div class="form-grid form-grid-2 mb-md">
+                        <label for="voie">
+                            Voie d'administration
+                            <select name="voie" id="voie">
+                                <!-- Options added dynamically -->
+                            </select>
+                        </label>
+
+                        <div>
+                            <div id="posologie">
+                                <span class="text-small text-muted mb-sm" style="display:block">Posologie (M-A-S-N)</span>
+                                <div class="posology-grid">
+                                    <div>
+                                        <label for="posologie-m">M</label>
+                                        <input type="number" name="posologie_m" id="posologie-m"
+                                               min="0" value="0" class="input-sm">
+                                    </div>
+                                    <div>
+                                        <label for="posologie-a">A</label>
+                                        <input type="number" name="posologie_a" id="posologie-a"
+                                               min="0" value="0" class="input-sm">
+                                    </div>
+                                    <div>
+                                        <label for="posologie-s">S</label>
+                                        <input type="number" name="posologie_s" id="posologie-s"
+                                               min="0" value="0" class="input-sm">
+                                    </div>
+                                    <div>
+                                        <label for="posologie-n">N</label>
+                                        <input type="number" name="posologie_n" id="posologie-n"
+                                               min="0" value="0" class="input-sm">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="posologie_perf">
+                                <span class="text-small text-muted mb-sm" style="display:block">Perfusion</span>
+                                <div class="form-grid form-grid-2">
+                                    <label for="perf-volume">
+                                        Volume (ml)
+                                        <input type="number" name="perf_volume" id="perf-volume"
+                                               min="0" value="0">
+                                    </label>
+                                    <label for="perf-duree">
+                                        Durée (h)
+                                        <input type="number" name="perf_duree" id="perf-duree"
+                                               min="0" value="0">
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dates -->
+                    <div class="form-grid form-grid-3 mb-md">
+                        <label for="date-debut">
+                            Début
+                            <input type="date" name="date_debut" id="date-debut">
+                        </label>
+                        <label for="date-fin">
+                            Fin
+                            <input type="date" name="date_fin" id="date-fin">
+                        </label>
+                        <label for="duree">
+                            Durée (jours)
+                            <input type="number" name="duree" id="duree" min="1" value="1">
+                        </label>
+                    </div>
+
+                    <!-- Fréquence -->
+                    <fieldset class="mb-md">
+                        <legend>Fréquence</legend>
+                        <div class="frequency-options">
+                            <label>
+                                <input type="radio" name="typefrequence" value="tous" checked>
+                                Tous les jours
+                            </label>
+                            <label>
+                                <input type="radio" name="typefrequence" value="frequence">
+                                Fréquence personnalisée
+                            </label>
+                            <label>
+                                <input type="radio" name="typefrequence" value="semaine">
+                                Jours de la semaine
+                            </label>
+                        </div>
+
+                        <div id="joursemaine" class="frequency-week">
+                            <label><input type="checkbox" name="lundi" value="1" id="chk-lundi"> Lundi</label>
+                            <label><input type="checkbox" name="mardi" value="1" id="chk-mardi"> Mardi</label>
+                            <label><input type="checkbox" name="mercredi" value="1" id="chk-mercredi"> Mercredi</label>
+                            <label><input type="checkbox" name="jeudi" value="1" id="chk-jeudi"> Jeudi</label>
+                            <label><input type="checkbox" name="vendredi" value="1" id="chk-vendredi"> Vendredi</label>
+                            <label><input type="checkbox" name="samedi" value="1" id="chk-samedi"> Samedi</label>
+                            <label><input type="checkbox" name="dimanche" value="1" id="chk-dimanche"> Dimanche</label>
+                        </div>
+
+                        <div id="frequence" class="frequency-interval">
+                            <span>Tous les</span>
+                            <input type="number" name="frequence_jours" id="frequence-jours" min="1" value="1">
+                            <span>jour(s) pendant</span>
+                            <input type="number" name="frequence_duree" id="frequence-duree" min="1" value="1">
+                            <span>jour(s)</span>
+                        </div>
+                    </fieldset>
+
+                    <!-- Commentaire -->
+                    <label for="commentaire">
+                        Commentaire
+                        <textarea name="commentaire" id="commentaire" rows="3"
+                                  placeholder="Instructions particulières..."></textarea>
+                    </label>
+                </form>
+            </div>
+            <footer class="dialog-footer">
+                <button type="button" class="secondary" data-close>Annuler</button>
+                <button type="button" id="save_medoc">Enregistrer</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- Dialog: Paramètres -->
+    <dialog id="settingsModal" aria-labelledby="settings-title">
+        <article>
+            <header class="dialog-header">
+                <h2 id="settings-title">Paramètres</h2>
+                <button type="button" class="dialog-close" data-close aria-label="Fermer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="dialog-body">
+                <form id="settingsForm">
+                    <!-- Prescripteur -->
+                    <section class="settings-section">
+                        <h3>Prescripteur</h3>
+                        <div class="form-grid form-grid-2">
+                            <label for="settings-nom">
+                                Nom
+                                <input type="text" id="settings-nom" placeholder="Nom">
+                            </label>
+                            <label for="settings-prenom">
+                                Prénom
+                                <input type="text" id="settings-prenom" placeholder="Prénom">
+                            </label>
+                        </div>
+                    </section>
+
+                    <!-- Données -->
+                    <section class="settings-section">
+                        <h3>Base de données médicaments</h3>
+                        <p class="data-info" id="data-info">Chargement...</p>
+                        <input type="file" id="import-meds-file" accept=".json" hidden>
+                        <button type="button" id="btn-reload-meds" class="secondary">
+                            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                            Recharger les médicaments
+                        </button>
+                    </section>
+
+                    <!-- Actes de soins -->
+                    <section class="settings-section">
+                        <h3>Actes de soins</h3>
+                        <p class="text-small text-muted" id="actes-info">Chargement...</p>
+                        <a href="import.html#actes" class="secondary" role="button">
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                            Personnaliser les actes
+                        </a>
+                    </section>
+
+                    <!-- Export/Import -->
+                    <section class="settings-section">
+                        <h3>Données patients</h3>
+                        <div class="btn-group">
+                            <button type="button" id="btn-export" class="secondary">
+                                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                Exporter
+                            </button>
+                            <button type="button" id="btn-import" class="secondary">
+                                <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                                Importer
+                            </button>
+                        </div>
+                        <input type="file" id="import-file" accept=".json" hidden>
+                    </section>
+
+                    <!-- Raccourcis -->
+                    <section class="settings-section">
+                        <h3>Raccourcis clavier</h3>
+                        <p class="text-small text-muted">
+                            <kbd>Ctrl</kbd> + <kbd>S</kbd> Enregistrer<br>
+                            <kbd>/</kbd> Rechercher un médicament<br>
+                            <kbd>Escape</kbd> Fermer les dialogues
+                        </p>
+                    </section>
+                </form>
+            </div>
+            <footer class="dialog-footer">
+                <button type="button" class="secondary" data-close>Annuler</button>
+                <button type="button" id="save-settings">Enregistrer</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- Dialog: Confirmation -->
+    <dialog id="confirmModal" aria-labelledby="confirm-title">
+        <article>
+            <header class="dialog-header">
+                <h2 id="confirm-title">Confirmation</h2>
+                <button type="button" class="dialog-close" data-close aria-label="Fermer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="dialog-body">
+                <p id="confirm-message">Êtes-vous sûr ?</p>
+            </div>
+            <footer class="dialog-footer">
+                <button type="button" class="secondary" data-close>Annuler</button>
+                <button type="button" id="confirm-ok">Confirmer</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- Templates -->
+    <template id="template-prescription-item">
+        <li class="card card-prescription">
+            <div class="card-content">
+                <h3 class="card-title">
+                    <i class="card-icon" aria-hidden="true"></i>
+                    <span class="card-name"></span>
+                </h3>
+                <p class="card-subtitle"></p>
+                <p class="card-comment"></p>
+            </div>
+            <div class="card-actions">
+                <span class="card-status"></span>
+                <button type="button" class="btn-icon btn-edit" aria-label="Modifier">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn-icon btn-danger btn-delete" aria-label="Supprimer">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+            </div>
+        </li>
+    </template>
+
+    <template id="template-toast">
+        <div class="toast" role="alert">
+            <i class="toast-icon" aria-hidden="true"></i>
+            <span class="toast-message"></span>
+            <button type="button" class="toast-close" aria-label="Fermer">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+    </template>
+
+    <!-- Scripts - Local dependencies -->
+    <script src="vendor/js/dexie.min.js"></script>
+    <script src="vendor/js/autocomplete.umd.js"></script>
+
+    <!-- Scripts - App modules -->
+    <script src="js/utils/dom-utils.js"></script>
+    <script src="js/utils/validation.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/app.js"></script>
+
+    <!-- Help Panel -->
+    <div class="help-backdrop" id="helpBackdrop"></div>
+    <aside class="help-panel" id="helpPanel" aria-label="Aide">
+        <div class="help-header">
+            <h2>Aide</h2>
+            <button class="dialog-close" id="helpClose" aria-label="Fermer l'aide">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <nav class="help-nav" id="helpNav"></nav>
+        <div class="help-body" id="helpBody"></div>
+    </aside>
+
+    <!-- PWA (only if not file://) -->
+    <script>
+        if (location.protocol !== 'file:') {
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = 'manifest.json';
+            document.head.appendChild(link);
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('sw.js')
+                        .then(reg => console.log('Service Worker enregistré'))
+                        .catch(err => console.log('Erreur SW:', err));
+                });
+            }
+        }
+    </script>
+</body>
+</html>

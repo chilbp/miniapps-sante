@@ -1,0 +1,304 @@
+/**
+ * Procdeg - Styles d'impression
+ * Plan de soins 7 jours
+ */
+
+@media print {
+    /* Cacher les éléments non-imprimables */
+    .no-print,
+    header.navbar,
+    #page-prescrire,
+    #page-imprimer,
+    #loading-page,
+    dialog,
+    .aa-Autocomplete,
+    #toast-container {
+        display: none !important;
+    }
+
+    /* Afficher la zone d'impression */
+    #print-area,
+    .print-only {
+        display: block !important;
+    }
+
+    /* Reset général pour impression */
+    *,
+    *::before,
+    *::after {
+        background: transparent !important;
+        color: black !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+    }
+
+    html, body, main, main.container {
+        font-size: 9pt;
+        font-family: Arial, Helvetica, sans-serif;
+        line-height: 1.3;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100%;
+        max-width: 100%;
+        height: auto !important;
+        min-height: 0 !important;
+        display: block !important;
+        flex: none !important;
+    }
+
+    /* Zone d'impression */
+    #print-area {
+        width: 100%;
+        max-width: 100%;
+        position: relative !important;
+        top: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* Page de plan de soins */
+    .print-page {
+        page-break-after: always;
+        padding: 0;
+        margin: 0;
+        width: 100%;
+        max-width: 100%;
+        position: relative !important;
+        top: 0 !important;
+    }
+
+    .print-page:last-child {
+        page-break-after: avoid;
+    }
+
+    /* En-tête */
+    .print-header {
+        text-align: center;
+        border-bottom: 2px solid #333;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+    }
+
+    .print-header h2 {
+        margin: 0 0 4px 0;
+        font-size: 14pt;
+        font-weight: bold;
+    }
+
+    .print-header p {
+        margin: 2px 0;
+        font-size: 10pt;
+    }
+
+    /* Titres de sections */
+    .print-page h3 {
+        font-size: 11pt;
+        margin: 12px 0 8px 0;
+        border-bottom: 1px solid #666;
+        padding-bottom: 4px;
+    }
+
+    /* Tableaux */
+    .print-table {
+        width: 100%;
+        max-width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        margin-bottom: 10px;
+        font-size: 7pt;
+    }
+
+    .print-table th,
+    .print-table td {
+        border: 1px solid #333;
+        padding: 2px 3px;
+        text-align: center;
+        vertical-align: top;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+
+    .print-table th {
+        background-color: #e0e0e0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+        font-weight: bold;
+        font-size: 6pt;
+    }
+
+    .print-table th:first-child,
+    .print-table td:first-child {
+        text-align: left;
+        width: 30%;
+        min-width: 30%;
+    }
+
+    .print-table td:first-child small {
+        display: block;
+        font-size: 6pt;
+        margin-top: 1px;
+        line-height: 1.4;
+    }
+
+    .print-table th:nth-child(2),
+    .print-table td:nth-child(2) {
+        width: 12%;
+        font-size: 6pt;
+    }
+
+    /* Colonnes de jours */
+    .print-table th.day-col,
+    .day-col {
+        width: 8%;
+        font-size: 6pt;
+    }
+
+    .day-cell {
+        font-size: 6pt;
+        padding: 1px !important;
+    }
+
+    .day-cell.active {
+        background-color: #d4edda !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+    }
+
+    .day-cell.inactive {
+        background-color: #f8f9fa !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+        color: #999 !important;
+    }
+
+    /* Format 3 jours avec périodes M-A-S-N */
+    /* 1 colonne médicament (28%) + 12 colonnes périodes (6% chacune = 72%) */
+    .print-table-3days {
+        font-size: 8pt;
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .print-table-3days th.day-header {
+        background-color: #d0d0d0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+        font-size: 8pt;
+        padding: 4px 2px;
+        width: 24%; /* 4 colonnes × 6% */
+    }
+
+    .print-table-3days th.period-col {
+        width: 6%;
+        font-size: 6pt;
+        padding: 2px 1px;
+    }
+
+    .print-table-3days .med-col {
+        width: 28%;
+        text-align: left;
+    }
+
+    .print-table-3days td.med-name {
+        text-align: left;
+        font-size: 7pt;
+        width: 28%;
+    }
+
+    .print-table-3days td.med-name small {
+        display: block;
+        font-size: 6pt;
+        margin-top: 1px;
+        line-height: 1.4;
+    }
+
+    .print-table-3days .period-cell {
+        width: 6%;
+        font-size: 8pt;
+        padding: 3px 1px;
+        text-align: center;
+    }
+
+    .print-table-3days .period-cell.active {
+        background-color: #d4edda !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+        font-weight: bold;
+    }
+
+    /* Médicaments terminés */
+    .med-ended {
+        opacity: 0.6;
+    }
+
+    .med-ended td {
+        background-color: #f0f0f0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+    }
+
+    .badge-ended {
+        display: inline-block;
+        background-color: #dc3545 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+        color: white !important;
+        font-size: 6pt;
+        padding: 1px 4px;
+        border-radius: 3px;
+        margin-left: 4px;
+        font-weight: bold;
+        vertical-align: middle;
+    }
+
+    /* Liste des soins */
+    .print-page ul {
+        margin: 0;
+        padding-left: 20px;
+    }
+
+    .print-page li {
+        margin: 4px 0;
+        font-size: 10pt;
+    }
+
+    /* Éviter les coupures */
+    .print-table tr,
+    .print-page li {
+        page-break-inside: avoid;
+    }
+
+    /* Paramètres de page */
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+
+    /* Liens */
+    a {
+        text-decoration: none;
+    }
+
+    a[href]::after {
+        content: none;
+    }
+
+    .help-panel, .help-backdrop {
+        display: none !important;
+    }
+}
+
+/* Mode écran - Cacher la zone d'impression */
+@media screen {
+    .print-only,
+    #print-area {
+        display: none !important;
+    }
+}

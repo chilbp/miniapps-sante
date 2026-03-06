@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Import des donnees - IndexedDB</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+h1 { margin-bottom: 1rem; font-size: 1.5rem; }
+.import-tabs { display: flex; gap: 0; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; }
+.import-tab { padding: .6rem 1.5rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; font-size: 1rem; color: #64748b; font-weight: 500; }
+.import-tab.active { color: #2563eb; border-bottom-color: #2563eb; }
+.import-tab:hover { color: #1e293b; }
+.import-panel { display: none; }
+.import-panel.active { display: block; }
+.step { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+.step h2 { font-size: 1.1rem; margin-bottom: .75rem; }
+.step p { margin-bottom: .5rem; color: #555; font-size: .9rem; }
+input[type="file"] { display: block; margin: .5rem 0; }
+button.btn { padding: .5rem 1.5rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; }
+button.btn:disabled { background: #94a3b8; cursor: not-allowed; }
+button.btn:hover:not(:disabled) { background: #1d4ed8; }
+.progress-wrap { margin-top: 1rem; display: none; }
+.progress-bar { width: 100%; height: 24px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: #2563eb; transition: width .15s; width: 0%; }
+.progress-text { font-size: .85rem; color: #555; margin-top: .25rem; }
+.log { margin-top: 1rem; padding: .75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-family: monospace; font-size: .85rem; max-height: 300px; overflow-y: auto; white-space: pre-wrap; }
+.success { color: #16a34a; font-weight: bold; }
+.error { color: #dc2626; font-weight: bold; }
+.sep { text-align: center; color: #94a3b8; margin: .75rem 0; font-size: .9rem; }
+select { padding: .4rem .5rem; font-size: .95rem; border: 1px solid #cbd5e1; border-radius: 4px; }
+a { color: #2563eb; }
+</style>
+</head>
+<body>
+
+<nav style="margin-bottom:1rem;font-size:.9rem"><a href="consultation.html">Consultation</a> · <strong>Import</strong></nav>
+<h1>Import des donnees</h1>
+
+<div class="import-tabs">
+  <button class="import-tab active" data-target="ror-panel">ROR</button>
+  <button class="import-tab" data-target="ps-panel">PS Libre Acces</button>
+</div>
+
+<!-- ROR Panel -->
+<div id="ror-panel" class="import-panel active">
+  <div class="step">
+    <h2>1. Fichier nomenclatures.json</h2>
+    <p>Produit par <code>fetch_nomenclatures.py</code></p>
+    <input type="file" id="ror_fileNom" accept=".json">
+  </div>
+  <div class="step">
+    <h2>2. Donnees ROR</h2>
+    <p><strong>Telechargement direct</strong> : telecharge le ZIP ROR depuis data.gouv.fr, extrait le XML et importe.</p>
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0">
+      <select id="ror_regionSelect" disabled><option value="">Chargement des regions...</option></select>
+      <button class="btn" id="ror_btnDownload" disabled>Telecharger et importer</button>
+    </div>
+    <div class="sep">&mdash; ou &mdash;</div>
+    <p><strong>Fichier XML local</strong> : ex. ExtractionOffresSante_1_202602090501.xml</p>
+    <input type="file" id="ror_fileXml" accept=".xml">
+    <button class="btn" id="ror_btnImport" disabled>Importer le fichier local</button>
+  </div>
+  <div class="progress-wrap" id="ror_progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="ror_progressFill"></div></div>
+    <div class="progress-text" id="ror_progressText"></div>
+  </div>
+  <div class="log" id="ror_log"></div>
+</div>
+
+<!-- PS Panel -->
+<div id="ps-panel" class="import-panel">
+  <div class="step">
+    <h2>Donnees PS</h2>
+    <label for="ps_prefixes">Prefixes de code commune a importer (separes par des virgules) :</label>
+    <input type="text" id="ps_prefixes" value="972" placeholder="ex: 972,973,974"
+           style="width:100%;padding:.4rem;margin:.3rem 0 .5rem;font-size:.9rem">
+    <p><strong>Telechargement direct</strong> : telecharge le fichier PS national (~760 Mo) depuis data.gouv.fr, filtre les praticiens selon les prefixes configures et importe.</p>
+    <button class="btn" id="ps_btnDownload">Telecharger et importer</button>
+    <div class="sep">&mdash; ou &mdash;</div>
+    <p><strong>Fichier local</strong> : fichier .txt pipe-separated, deja telecharge. Seules les lignes correspondant aux prefixes configures seront importees.</p>
+    <input type="file" id="ps_fileTxt" accept=".txt">
+    <button class="btn" id="ps_btnImport" disabled>Importer le fichier local</button>
+  </div>
+  <div class="progress-wrap" id="ps_progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="ps_progressFill"></div></div>
+    <div class="progress-text" id="ps_progressText"></div>
+  </div>
+  <div class="log" id="ps_log"></div>
+</div>
+
+<script src="vendor/jszip.min.js"></script>
+<script>
+// ═══ SHARED ═══
+
+// Tab switching
+document.querySelectorAll('.import-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.import-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.import-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.target).classList.add('active');
+  });
+});
+
+function log(prefix, msg, cls) {
+  const $log = document.getElementById(prefix + '_log');
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = msg + '\n';
+  $log.appendChild(span);
+  $log.scrollTop = $log.scrollHeight;
+}
+
+function setProgress(prefix, pct, text) {
+  document.getElementById(prefix + '_progressFill').style.width = pct + '%';
+  document.getElementById(prefix + '_progressText').textContent = text;
+}
+
+function storeBatch(db, storeName, items) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    for (const item of items) store.put(item);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ═══ ROR IMPORT ═══
+
+const CSD_NS = 'urn:ihe:iti:csd:2013';
+let nomenclatures = null;
+let xmlFile = null;
+
+function rorCheckReady() {
+  const regionOk = document.getElementById('ror_regionSelect').value;
+  document.getElementById('ror_btnDownload').disabled = !(nomenclatures && regionOk);
+  document.getElementById('ror_btnImport').disabled = !(nomenclatures && xmlFile);
+}
+
+// Charger la liste des regions depuis l'API data.gouv.fr
+const ROR_DATASET_API = 'https://www.data.gouv.fr/api/2/datasets/6177b42dcc97a215ddd09ca5/resources/?page_size=50';
+
+(async function loadRorRegions() {
+  const $select = document.getElementById('ror_regionSelect');
+  try {
+    const resp = await fetch(ROR_DATASET_API);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    const regions = json.data
+      .filter(r => r.format === 'zip' || (r.url && r.url.endsWith('.zip')))
+      .map(r => ({ id: r.id, title: r.title, url: r.url, size: r.filesize }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+
+    $select.innerHTML = '<option value="">-- Choisir une region --</option>';
+    for (const r of regions) {
+      const opt = document.createElement('option');
+      const sizeMb = r.size ? ` (${r.size < 1048576 ? (r.size/1024).toFixed(0)+' Ko' : (r.size/1048576).toFixed(1)+' Mo'})` : '';
+      opt.value = r.url;
+      opt.textContent = r.title + sizeMb;
+      if (r.title.includes('Martinique')) opt.selected = true;
+      $select.appendChild(opt);
+    }
+    $select.disabled = false;
+    rorCheckReady();
+  } catch (err) {
+    $select.innerHTML = '<option value="">Erreur de chargement</option>';
+    log('ror', 'Impossible de charger la liste des regions : ' + err.message, 'error');
+  }
+})();
+
+document.getElementById('ror_regionSelect').addEventListener('change', rorCheckReady);
+
+// Chargement automatique de nomenclatures.json (meme repertoire)
+(async function loadNomenclaturesAuto() {
+  try {
+    const resp = await fetch('nomenclatures.json');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    nomenclatures = await resp.json();
+    log('ror', `Nomenclatures chargees automatiquement : ${Object.keys(nomenclatures).length} OIDs`);
+    rorCheckReady();
+  } catch {
+    // Echec silencieux (file:// sur Chrome, etc.) — l'input fichier reste disponible
+  }
+})();
+
+document.getElementById('ror_fileNom').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    nomenclatures = JSON.parse(await file.text());
+    log('ror', `Nomenclatures chargees : ${Object.keys(nomenclatures).length} OIDs`);
+  } catch (err) {
+    log('ror', 'Erreur lecture JSON: ' + err.message, 'error');
+  }
+  rorCheckReady();
+});
+
+document.getElementById('ror_fileXml').addEventListener('change', e => {
+  xmlFile = e.target.files[0];
+  if (xmlFile) log('ror', `Fichier XML : ${xmlFile.name} (${(xmlFile.size / 1048576).toFixed(1)} Mo)`);
+  rorCheckReady();
+});
+
+function resolve(code, oid) {
+  if (!code || code === 'null') return null;
+  const nom = nomenclatures[oid];
+  if (nom && nom.values[code]) return nom.values[code];
+  return code;
+}
+
+function getText(parent, tagName) {
+  const el = parent.getElementsByTagNameNS(CSD_NS, tagName)[0];
+  return el ? (el.textContent || '').trim() : null;
+}
+
+function getAttr(parent, tagName, attr) {
+  const el = parent.getElementsByTagNameNS(CSD_NS, tagName)[0];
+  return el ? el.getAttribute(attr) : null;
+}
+
+function parseAddress(parent) {
+  const addr = parent.getElementsByTagNameNS(CSD_NS, 'address')[0];
+  if (!addr) return null;
+  const line = addr.getElementsByTagNameNS(CSD_NS, 'addressLine')[0];
+  if (!line) return null;
+  const parts = [];
+  const bn = line.getAttribute('buildingNumber');
+  const sn = line.getAttribute('streetName');
+  if (bn) parts.push(bn);
+  if (sn) parts.push(sn);
+  return {
+    street: parts.join(' ') || null,
+    postCode: line.getAttribute('postCode'),
+    city: line.getAttribute('cityName'),
+  };
+}
+
+function parseContacts(parent) {
+  const contacts = [];
+  for (const c of parent.getElementsByTagNameNS(CSD_NS, 'contact')) {
+    const natureCode = c.getElementsByTagNameNS(CSD_NS, 'nature')[0]?.getAttribute('code');
+    const entry = {
+      nature: resolve(natureCode, '1.2.250.1.213.3.3.67'),
+      natureCode,
+      points: [],
+    };
+    for (const cp of c.getElementsByTagNameNS(CSD_NS, 'contactPoint')) {
+      const typeCode = cp.getElementsByTagNameNS(CSD_NS, 'codedType')[0]?.getAttribute('code');
+      entry.points.push({
+        type: resolve(typeCode, '1.2.250.1.213.3.3.1'),
+        typeCode,
+        value: getText(cp, 'equipment'),
+      });
+    }
+    contacts.push(entry);
+  }
+  return contacts;
+}
+
+function parseOrganization(org) {
+  const entityID = org.getAttribute('entityID');
+  const name = getText(org, 'primaryName');
+  const otherName = getText(org, 'otherName');
+
+  const finess = [], siren = [], structId = [];
+  for (const oid of org.getElementsByTagNameNS(CSD_NS, 'otherID')) {
+    const aa = oid.getAttribute('assigningAuthorityName');
+    const code = oid.getAttribute('code');
+    if (aa === '1.2.250.1.213.3.2') finess.push(code);
+    else if (aa === '1.3.2') siren.push(code);
+    else if (aa === '1.2.250.1.71.4.2.2') structId.push(code);
+  }
+
+  let categorieCode = null, categorie = null;
+  let statutJurCode = null, statutJur = null;
+  for (const ct of org.getElementsByTagNameNS(CSD_NS, 'codedType')) {
+    const scheme = ct.getAttribute('codingScheme');
+    const code = ct.getAttribute('code');
+    if (scheme === '1.2.250.1.213.1.6.1.8') {
+      categorieCode = code; categorie = resolve(code, scheme);
+    } else if (scheme === '1.2.250.1.213.1.6.1.44') {
+      statutJurCode = code; statutJur = resolve(code, scheme);
+    } else if (scheme === '1.2.250.1.213.1.6.1.64') {
+      statutJurCode = code; statutJur = resolve(code, scheme);
+    }
+  }
+
+  const parentEl = org.getElementsByTagNameNS(CSD_NS, 'parent')[0];
+  const parentOrganizationId = parentEl ? parentEl.getAttribute('entityID') : null;
+
+  const ext = org.querySelector('[type="OrganisationExtension"]');
+  let address = null, commune = null, communeCode = null, statusCode = null, status = null;
+  let contacts = [];
+  let creationDate = null;
+  let territoireSante = null;
+
+  if (ext) {
+    const loc = ext.getElementsByTagNameNS(CSD_NS, 'location')[0];
+    if (loc) {
+      address = parseAddress(loc);
+      const cn = loc.getElementsByTagNameNS(CSD_NS, 'cityNumber')[0];
+      if (cn) {
+        communeCode = cn.getAttribute('code');
+        commune = resolve(communeCode, '1.2.250.1.213.2.23');
+      }
+      const st = loc.getElementsByTagNameNS(CSD_NS, 'status')[0];
+      if (st) {
+        statusCode = st.getAttribute('code');
+        status = resolve(statusCode, '1.2.250.1.213.3.3.4');
+      }
+    }
+    contacts = parseContacts(ext);
+    creationDate = getText(ext, 'creationDate');
+    const htEl = ext.getElementsByTagNameNS(CSD_NS, 'healthCareTerritorial')[0];
+    if (htEl) {
+      const htCt = htEl.getElementsByTagNameNS(CSD_NS, 'codedType')[0];
+      if (htCt) {
+        const htCode = htCt.getAttribute('code');
+        const htScheme = htCt.getAttribute('codingScheme');
+        territoireSante = resolve(htCode, htScheme) || htCode;
+      }
+    }
+  }
+
+  const recordEl = org.getElementsByTagNameNS(CSD_NS, 'record')[0];
+  const lastUpdated = recordEl?.getAttribute('updated') || org.getAttribute('updated') || null;
+
+  return {
+    entityID, name, otherName,
+    finess: finess.join(', '), siren: siren.join(', '), structId: structId.join(', '),
+    categorieCode, categorie, statutJurCode, statutJur,
+    parentOrganizationId,
+    address, commune, communeCode, statusCode, status,
+    contacts, creationDate, territoireSante, lastUpdated,
+  };
+}
+
+function parseFacility(fac) {
+  const entityID = fac.getAttribute('entityID');
+  const name = getText(fac, 'primaryName');
+
+  const ct = fac.getElementsByTagNameNS(CSD_NS, 'codedType')[0];
+  const typeOrgInterneCode = ct?.getAttribute('code');
+  const typeOrgInterne = resolve(typeOrgInterneCode, '1.2.250.1.213.3.3.8');
+
+  const orgsEl = fac.getElementsByTagNameNS(CSD_NS, 'organizations')[0];
+  let organizationId = null;
+  const serviceIds = [];
+  if (orgsEl) {
+    const orgEl = orgsEl.getElementsByTagNameNS(CSD_NS, 'organization')[0];
+    if (orgEl) {
+      organizationId = orgEl.getAttribute('entityID');
+      for (const s of orgEl.getElementsByTagNameNS(CSD_NS, 'service')) {
+        serviceIds.push(s.getAttribute('entityID'));
+      }
+    }
+  }
+
+  const hours = [];
+  for (const oh of fac.getElementsByTagNameNS(CSD_NS, 'operatingHours')) {
+    const dayNum = getText(oh, 'dayOfTheWeek');
+    const days = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+    const typeEl = oh.querySelector('[type="OperatingHoursExtension"]');
+    const typeCode = typeEl?.getElementsByTagNameNS(CSD_NS, 'operatingHoursType')[0]?.getAttribute('code');
+    hours.push({
+      day: days[parseInt(dayNum)] || dayNum,
+      dayNum: parseInt(dayNum),
+      open: getText(oh, 'openFlag') === 'true',
+      begin: (getText(oh, 'beginningHour') || '').replace(/\.000Z$/, ''),
+      end: (getText(oh, 'endingHour') || '').replace(/\.000Z$/, ''),
+      type: resolve(typeCode, '1.2.250.1.213.3.3.50'),
+    });
+  }
+  hours.sort((a, b) => a.dayNum - b.dayNum);
+
+  const ext = fac.querySelector('[type="FacilityExtension"]');
+  let typeActivityCode = null, typeActivity = null;
+  let careModeCode = null, careMode = null;
+  let facilityTypeCode = null, facilityType = null;
+  let address = null, commune = null, communeCode = null;
+  let statusCode = null, status = null;
+  let contacts = [];
+  let creationDate = null;
+  let ageMin = null, ageMax = null, ageMinUnit = null, ageMaxUnit = null;
+  let sensitiveUnit = null;
+  let parentFacilityId = null;
+  const interventionZones = [];
+
+  if (ext) {
+    const taEl = ext.getElementsByTagNameNS(CSD_NS, 'typeActivity')[0];
+    if (taEl) {
+      typeActivityCode = taEl.getAttribute('code');
+      typeActivity = resolve(typeActivityCode, '1.2.250.1.213.3.3.17');
+    }
+
+    const cmEl = ext.getElementsByTagNameNS(CSD_NS, 'careMode')[0];
+    if (cmEl) {
+      careModeCode = cmEl.getAttribute('code');
+      careMode = resolve(careModeCode, '1.2.250.1.213.3.3.13');
+    }
+
+    const ftEl = ext.getElementsByTagNameNS(CSD_NS, 'facilityType')[0];
+    if (ftEl) {
+      facilityTypeCode = ftEl.getAttribute('code');
+      facilityType = resolve(facilityTypeCode, '1.2.250.1.213.3.3.39');
+    }
+
+    const ptEl = ext.getElementsByTagNameNS(CSD_NS, 'patientsType')[0];
+    if (ptEl) {
+      const minEl = ptEl.getElementsByTagNameNS(CSD_NS, 'patientTypeAgeMin')[0];
+      const maxEl = ptEl.getElementsByTagNameNS(CSD_NS, 'patientTypeAgeMax')[0];
+      if (minEl) {
+        ageMin = getText(minEl, 'value');
+        ageMinUnit = minEl.getElementsByTagNameNS(CSD_NS, 'unit')[0]?.getAttribute('code');
+      }
+      if (maxEl) {
+        ageMax = getText(maxEl, 'value');
+        ageMaxUnit = maxEl.getElementsByTagNameNS(CSD_NS, 'unit')[0]?.getAttribute('code');
+      }
+    }
+
+    sensitiveUnit = getText(ext, 'sensitiveUnit');
+
+    const loc = ext.getElementsByTagNameNS(CSD_NS, 'location')[0];
+    if (loc) {
+      address = parseAddress(loc);
+      const cn = loc.getElementsByTagNameNS(CSD_NS, 'cityNumber')[0];
+      if (cn) {
+        communeCode = cn.getAttribute('code');
+        commune = resolve(communeCode, '1.2.250.1.213.2.23');
+      }
+      const st = loc.getElementsByTagNameNS(CSD_NS, 'status')[0];
+      if (st) {
+        statusCode = st.getAttribute('code');
+        status = resolve(statusCode, '1.2.250.1.213.3.3.4');
+      }
+    }
+
+    const pfEl = ext.getElementsByTagNameNS(CSD_NS, 'parentFacility')[0];
+    if (pfEl) parentFacilityId = pfEl.getAttribute('entityID');
+
+    contacts = parseContacts(ext);
+    creationDate = getText(ext, 'creationDate');
+
+    for (const iz of ext.getElementsByTagNameNS(CSD_NS, 'interventionZone')) {
+      const typeEl = iz.getElementsByTagNameNS(CSD_NS, 'type')[0];
+      const ctEl = iz.getElementsByTagNameNS(CSD_NS, 'codedType')[0];
+      if (ctEl) {
+        const zoneCode = ctEl.getAttribute('code');
+        const zoneScheme = ctEl.getAttribute('codingScheme');
+        interventionZones.push({
+          typeCode: typeEl?.getAttribute('code'),
+          type: resolve(typeEl?.getAttribute('code'), '1.2.250.1.213.3.3.2'),
+          code: zoneCode,
+          label: resolve(zoneCode, zoneScheme),
+        });
+      }
+    }
+  }
+
+  const unitMap = { d: 'jours', mo: 'mois', a: 'ans' };
+  function formatAge(val, unit) {
+    if (val == null) return null;
+    return val + ' ' + (unitMap[unit] || unit || '');
+  }
+
+  const recordEl = fac.getElementsByTagNameNS(CSD_NS, 'record')[0];
+  const lastUpdated = recordEl?.getAttribute('updated') || fac.getAttribute('updated') || null;
+
+  return {
+    entityID, name, typeOrgInterneCode, typeOrgInterne,
+    organizationId, serviceIds,
+    typeActivityCode, typeActivity,
+    careModeCode, careMode,
+    facilityTypeCode, facilityType,
+    address, commune, communeCode, statusCode, status,
+    contacts, creationDate,
+    ageMin: formatAge(ageMin, ageMinUnit), ageMax: formatAge(ageMax, ageMaxUnit),
+    sensitiveUnit, hours, interventionZones,
+    parentFacilityId, lastUpdated,
+  };
+}
+
+function parseService(svc) {
+  const entityID = svc.getAttribute('entityID');
+  const ct = svc.getElementsByTagNameNS(CSD_NS, 'codedType')[0];
+  const code = ct?.getAttribute('code');
+  const label = resolve(code, '1.2.250.1.213.3.3.12');
+  return { entityID, code, label };
+}
+
+function openRorDB() {
+  return new Promise((res, reject) => {
+    const req = indexedDB.deleteDatabase('ror');
+    req.onblocked = () => {
+      log('ror', 'Base bloquee par un autre onglet. Fermez la page de consultation puis relancez.', 'error');
+      reject(new Error('Base bloquee — fermez les autres onglets utilisant la consultation'));
+    };
+    req.onsuccess = () => {
+      const open = indexedDB.open('ror', 1);
+      open.onupgradeneeded = e => {
+        const db = e.target.result;
+        db.createObjectStore('nomenclatures', { keyPath: 'oid' });
+        const orgStore = db.createObjectStore('organizations', { keyPath: 'entityID' });
+        orgStore.createIndex('name', 'name', { unique: false });
+        orgStore.createIndex('commune', 'commune', { unique: false });
+        orgStore.createIndex('finess', 'finess', { unique: false });
+        const facStore = db.createObjectStore('facilities', { keyPath: 'entityID' });
+        facStore.createIndex('name', 'name', { unique: false });
+        facStore.createIndex('organizationId', 'organizationId', { unique: false });
+        facStore.createIndex('commune', 'commune', { unique: false });
+        facStore.createIndex('typeOrgInterne', 'typeOrgInterne', { unique: false });
+        db.createObjectStore('services', { keyPath: 'entityID' });
+      };
+      open.onsuccess = () => res(open.result);
+      open.onerror = () => reject(open.error);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function doRorImport(xmlText) {
+  log('ror', `XML : ${(xmlText.length / 1048576).toFixed(1)} Mo, parsing...`);
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, 'application/xml');
+
+  const parseError = doc.querySelector('parsererror');
+  if (parseError) throw new Error('Erreur parsing XML: ' + parseError.textContent);
+
+  const orgs = doc.getElementsByTagNameNS(CSD_NS, 'organization');
+  const facs = doc.getElementsByTagNameNS(CSD_NS, 'facility');
+  const svcs = doc.getElementsByTagNameNS(CSD_NS, 'service');
+
+  const topOrgs = [...orgs].filter(el => el.parentElement?.tagName?.includes('organizationDirectory') ||
+    el.parentElement?.localName === 'organizationDirectory');
+  const topFacs = [...facs].filter(el => el.parentElement?.tagName?.includes('facilityDirectory') ||
+    el.parentElement?.localName === 'facilityDirectory');
+  const topSvcs = [...svcs].filter(el => el.parentElement?.tagName?.includes('serviceDirectory') ||
+    el.parentElement?.localName === 'serviceDirectory');
+
+  const total = topOrgs.length + topFacs.length + topSvcs.length;
+  log('ror', `Trouve : ${topOrgs.length} organisations, ${topFacs.length} offres, ${topSvcs.length} services`);
+
+  setProgress('ror', 5, 'Ouverture IndexedDB...');
+  const db = await openRorDB();
+  log('ror', 'IndexedDB ouverte, import en cours...');
+
+  setProgress('ror', 8, 'Import des nomenclatures...');
+  const nomItems = Object.entries(nomenclatures).map(([oid, data]) => ({ oid, ...data }));
+  await storeBatch(db, 'nomenclatures', nomItems);
+  log('ror', `${nomItems.length} nomenclatures importees`);
+
+  let done = 0;
+  const BATCH = 50;
+  let batch = [];
+  for (let i = 0; i < topOrgs.length; i++) {
+    batch.push(parseOrganization(topOrgs[i]));
+    if (batch.length >= BATCH || i === topOrgs.length - 1) {
+      await storeBatch(db, 'organizations', batch);
+      done += batch.length;
+      batch = [];
+      const pct = 10 + (done / total) * 85;
+      setProgress('ror', pct, `Organisations: ${done}/${topOrgs.length}`);
+    }
+  }
+  log('ror', `${topOrgs.length} organisations importees`, 'success');
+
+  batch = [];
+  for (let i = 0; i < topSvcs.length; i++) {
+    batch.push(parseService(topSvcs[i]));
+    if (batch.length >= BATCH || i === topSvcs.length - 1) {
+      await storeBatch(db, 'services', batch);
+      done += batch.length;
+      batch = [];
+      const pct = 10 + (done / total) * 85;
+      setProgress('ror', pct, `Services: ${i + 1}/${topSvcs.length}`);
+    }
+  }
+  log('ror', `${topSvcs.length} services importes`, 'success');
+
+  batch = [];
+  for (let i = 0; i < topFacs.length; i++) {
+    batch.push(parseFacility(topFacs[i]));
+    if (batch.length >= BATCH || i === topFacs.length - 1) {
+      await storeBatch(db, 'facilities', batch);
+      done += batch.length;
+      batch = [];
+      const pct = 10 + (done / total) * 85;
+      setProgress('ror', pct, `Offres: ${i + 1}/${topFacs.length}`);
+    }
+  }
+  log('ror', `${topFacs.length} offres importees`, 'success');
+
+  setProgress('ror', 100, 'Termine !');
+  log('ror', `\nImport termine avec succes !`, 'success');
+  log('ror', `Ouvrir consultation.html pour consulter les donnees.`);
+  const a = document.createElement('a');
+  a.href = 'consultation.html#ror';
+  a.textContent = 'Ouvrir la consultation ROR';
+  a.style.cssText = 'display:inline-block;margin-top:.5rem;padding:.5rem 1rem;background:#2563eb;color:#fff;border-radius:4px;text-decoration:none';
+  document.getElementById('ror_log').appendChild(a);
+}
+
+// ROR — Import fichier local
+document.getElementById('ror_btnImport').addEventListener('click', async () => {
+  const $btn = document.getElementById('ror_btnImport');
+  $btn.disabled = true;
+  document.getElementById('ror_log').textContent = '';
+  document.getElementById('ror_progressWrap').style.display = 'block';
+  setProgress('ror', 0, 'Lecture du XML...');
+  try {
+    log('ror', 'Lecture du fichier XML...');
+    const xmlText = await xmlFile.text();
+    await doRorImport(xmlText);
+  } catch (err) {
+    log('ror', 'ERREUR: ' + err.message, 'error');
+    console.error(err);
+  }
+  $btn.disabled = false;
+});
+
+// ROR — Telechargement direct depuis data.gouv.fr
+document.getElementById('ror_btnDownload').addEventListener('click', async () => {
+  const ROR_URL = document.getElementById('ror_regionSelect').value;
+  if (!ROR_URL) return;
+  const regionLabel = document.getElementById('ror_regionSelect').selectedOptions[0].textContent;
+  const $btn = document.getElementById('ror_btnDownload');
+  $btn.disabled = true;
+  document.getElementById('ror_log').textContent = '';
+  document.getElementById('ror_progressWrap').style.display = 'block';
+  setProgress('ror', 0, 'Telechargement du ZIP ROR...');
+  try {
+    log('ror', `Telechargement ROR : ${regionLabel}`);
+    log('ror', 'URL: ' + ROR_URL);
+    const response = await fetch(ROR_URL);
+    if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
+    const arrayBuffer = await response.arrayBuffer();
+    log('ror', `ZIP telecharge (${(arrayBuffer.byteLength / 1024).toFixed(0)} Ko), extraction...`);
+    setProgress('ror', 2, 'Extraction du XML...');
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const xmlFileName = Object.keys(zip.files).find(f => f.endsWith('.xml'));
+    if (!xmlFileName) throw new Error('Aucun fichier XML trouve dans le ZIP');
+    const xmlText = await zip.files[xmlFileName].async('string');
+    log('ror', `XML extrait : ${xmlFileName} (${(xmlText.length / 1048576).toFixed(1)} Mo)`);
+
+    // Proposer la sauvegarde du XML extrait
+    const xmlBlob = new Blob([xmlText], { type: 'application/xml' });
+    const dlUrl = URL.createObjectURL(xmlBlob);
+    const dlLink = document.createElement('a');
+    dlLink.href = dlUrl;
+    dlLink.download = xmlFileName;
+    dlLink.textContent = `Sauvegarder le XML (${xmlFileName})`;
+    dlLink.style.cssText = 'display:inline-block;margin:.5rem 0;color:#2563eb';
+    document.getElementById('ror_log').appendChild(dlLink);
+    document.getElementById('ror_log').appendChild(document.createTextNode('\n'));
+
+    await doRorImport(xmlText);
+  } catch (err) {
+    log('ror', 'ERREUR: ' + err.message, 'error');
+    console.error(err);
+  }
+  $btn.disabled = false;
+  rorCheckReady();
+});
+
+// ═══ PS IMPORT ═══
+
+let txtFile = null;
+
+document.getElementById('ps_fileTxt').addEventListener('change', e => {
+  txtFile = e.target.files[0];
+  if (txtFile) {
+    log('ps', `Fichier : ${txtFile.name} (${(txtFile.size / 1048576).toFixed(1)} Mo)`);
+    document.getElementById('ps_btnImport').disabled = false;
+  }
+});
+
+function getPsPrefixes() {
+  const raw = document.getElementById('ps_prefixes').value.trim();
+  if (!raw) return [];
+  return raw.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function matchesPsPrefix(codeCommune, prefixes) {
+  return prefixes.some(p => codeCommune.startsWith(p));
+}
+
+function buildAddress(cols) {
+  const parts = [];
+  const num = (cols[28] || '').trim();
+  const typeVoie = (cols[31] || '').trim();
+  const voie = (cols[32] || '').trim();
+  if (num) parts.push(num);
+  if (typeVoie) parts.push(typeVoie);
+  if (voie) parts.push(voie);
+  return parts.join(' ') || null;
+}
+
+function processPSLine(line, praticienMap, prefixes) {
+  const cols = line.split('|');
+  const codeCommune = (cols[36] || '').trim();
+  if (!matchesPsPrefix(codeCommune, prefixes)) return false;
+
+  const idPP = cols[1];
+  if (!praticienMap.has(idPP)) {
+    praticienMap.set(idPP, {
+      identifiantPP: idPP,
+      idNational: cols[2] || '',
+      civilite: cols[6] || '',
+      nom: cols[7] || '',
+      prenom: cols[8] || '',
+      professionCode: cols[9] || '',
+      profession: cols[10] || '',
+      categorie: cols[12] || '',
+      commune: (cols[37] || '').trim(),
+      activites: [],
+    });
+  }
+
+  const p = praticienMap.get(idPP);
+  p.activites.push({
+    typeSavoirFaire: cols[14] || '',
+    savoirFaireCode: cols[15] || '',
+    savoirFaire: cols[16] || '',
+    modeExerciceCode: cols[17] || '',
+    modeExercice: cols[18] || '',
+    siret: cols[19] || '',
+    finessSite: cols[21] || '',
+    finessEJ: cols[22] || '',
+    idStructure: cols[23] || '',
+    raisonSociale: cols[24] || '',
+    enseigne: cols[25] || '',
+    adresse: buildAddress(cols),
+    codePostal: (cols[35] || '').trim(),
+    codeCommune: codeCommune,
+    commune: (cols[37] || '').trim(),
+    telephone: cols[40] || '',
+    telephone2: cols[41] || '',
+    email: cols[43] || '',
+    secteurActivite: cols[49] || '',
+    roleCode: cols[52] || '',
+    role: cols[53] || '',
+  });
+  return true;
+}
+
+function openPsDB() {
+  return new Promise((res, reject) => {
+    const req = indexedDB.deleteDatabase('ps');
+    req.onblocked = () => {
+      log('ps', 'Base bloquee par un autre onglet. Fermez la page de consultation puis relancez.', 'error');
+      reject(new Error('Base bloquee — fermez les autres onglets utilisant la consultation'));
+    };
+    req.onsuccess = () => {
+      const open = indexedDB.open('ps', 1);
+      open.onupgradeneeded = e => {
+        const db = e.target.result;
+        const store = db.createObjectStore('praticiens', { keyPath: 'identifiantPP' });
+        store.createIndex('nom', 'nom', { unique: false });
+        store.createIndex('profession', 'profession', { unique: false });
+        store.createIndex('commune', 'commune', { unique: false });
+      };
+      open.onsuccess = () => res(open.result);
+      open.onerror = () => reject(open.error);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function importPraticiensDB(praticienMap) {
+  setProgress('ps', 55, 'Ouverture IndexedDB...');
+  const db = await openPsDB();
+  log('ps', 'IndexedDB ouverte, import en cours...');
+
+  const BATCH = 50;
+  let batch = [];
+  let done = 0;
+  const total = praticienMap.size;
+
+  for (const prat of praticienMap.values()) {
+    batch.push(prat);
+    if (batch.length >= BATCH) {
+      await storeBatch(db, 'praticiens', batch);
+      done += batch.length;
+      batch = [];
+      const pct = 55 + (done / total) * 40;
+      setProgress('ps', pct, `Import : ${done} / ${total} praticiens...`);
+    }
+  }
+  if (batch.length) {
+    await storeBatch(db, 'praticiens', batch);
+    done += batch.length;
+  }
+
+  setProgress('ps', 100, 'Termine !');
+  log('ps', `\n${done} praticiens importes avec succes !`, 'success');
+  log('ps', `\nOuvrir consultation.html#ps pour consulter les donnees.`);
+  const a = document.createElement('a');
+  a.href = 'consultation.html#ps';
+  a.textContent = 'Ouvrir la consultation PS';
+  a.style.cssText = 'display:inline-block;margin-top:.5rem;padding:.5rem 1rem;background:#2563eb;color:#fff;border-radius:4px;text-decoration:none';
+  document.getElementById('ps_log').appendChild(a);
+}
+
+// PS — Import fichier local
+document.getElementById('ps_btnImport').addEventListener('click', async () => {
+  const $btn = document.getElementById('ps_btnImport');
+  $btn.disabled = true;
+  document.getElementById('ps_log').textContent = '';
+  document.getElementById('ps_progressWrap').style.display = 'block';
+  setProgress('ps', 0, 'Lecture du fichier...');
+
+  try {
+    const prefixes = getPsPrefixes();
+    if (!prefixes.length) {
+      log('ps', 'Erreur : aucun prefixe de code commune configure.', 'error');
+      $btn.disabled = false;
+      return;
+    }
+
+    log('ps', 'Lecture du fichier texte...');
+    const text = await txtFile.text();
+    const lines = text.split('\n');
+    log('ps', `${lines.length} lignes lues, filtrage en cours : prefixes ${prefixes.join(', ')}...`);
+
+    setProgress('ps', 10, 'Filtrage et regroupement...');
+
+    const praticienMap = new Map();
+    let filteredCount = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (processPSLine(line, praticienMap, prefixes)) filteredCount++;
+
+      if (i % 50000 === 0) {
+        setProgress('ps', 10 + (i / lines.length) * 40, `Analyse : ${i} / ${lines.length} lignes...`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+
+    log('ps', `${filteredCount} lignes filtrees, ${praticienMap.size} praticiens uniques`);
+    await importPraticiensDB(praticienMap);
+  } catch (err) {
+    log('ps', 'ERREUR: ' + err.message, 'error');
+    console.error(err);
+  }
+  $btn.disabled = false;
+});
+
+// PS — Telechargement direct depuis data.gouv.fr
+document.getElementById('ps_btnDownload').addEventListener('click', async () => {
+  const PS_URL = 'https://www.data.gouv.fr/api/1/datasets/r/fffda7e9-0ea2-4c35-bba0-4496f3af935d';
+  const $btn = document.getElementById('ps_btnDownload');
+  $btn.disabled = true;
+  document.getElementById('ps_log').textContent = '';
+  document.getElementById('ps_progressWrap').style.display = 'block';
+  setProgress('ps', 0, 'Telechargement...');
+
+  try {
+    const prefixes = getPsPrefixes();
+    if (!prefixes.length) {
+      log('ps', 'Erreur : aucun prefixe de code commune configure.', 'error');
+      $btn.disabled = false;
+      return;
+    }
+
+    log('ps', 'Telechargement du fichier PS national depuis data.gouv.fr (~760 Mo)...');
+    log('ps', `Filtrage en cours : prefixes ${prefixes.join(', ')}`);
+
+    const response = await fetch(PS_URL);
+    if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
+
+    const total = parseInt(response.headers.get('Content-Length')) || 0;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let bytesRead = 0;
+    let header = null;
+    const martiniqueLines = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.length;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!header) { header = line; continue; }
+        const fields = line.split('|');
+        if (matchesPsPrefix(fields[36]?.trim() || '', prefixes)) {
+          martiniqueLines.push(line);
+        }
+      }
+
+      if (total) {
+        const pct = (bytesRead / total) * 50;
+        const mb = (bytesRead / 1048576).toFixed(0);
+        const totalMb = (total / 1048576).toFixed(0);
+        setProgress('ps', pct, `Telechargement : ${mb} / ${totalMb} Mo — ${martiniqueLines.length} lignes filtrees`);
+      } else {
+        const mb = (bytesRead / 1048576).toFixed(0);
+        setProgress('ps', 0, `Telechargement : ${mb} Mo — ${martiniqueLines.length} lignes filtrees`);
+      }
+    }
+
+    // Ligne residuelle
+    if (buffer.trim()) {
+      if (!header) { header = buffer; }
+      else {
+        const fields = buffer.split('|');
+        if (matchesPsPrefix(fields[36]?.trim() || '', prefixes)) {
+          martiniqueLines.push(buffer);
+        }
+      }
+    }
+
+    log('ps', `Telechargement termine : ${martiniqueLines.length} lignes filtrees`);
+
+    // Proposer la sauvegarde du fichier filtre
+    const filteredContent = header + '\n' + martiniqueLines.join('\n') + '\n';
+    const blob = new Blob([filteredContent], { type: 'text/plain' });
+    const downloadUrl = URL.createObjectURL(blob);
+    const dlLink = document.createElement('a');
+    dlLink.href = downloadUrl;
+    const fileName = `ps-libreacces-filtre-${prefixes.join('-')}.txt`;
+    dlLink.download = fileName;
+    dlLink.textContent = `Sauvegarder le fichier filtre (${fileName})`;
+    dlLink.style.cssText = 'display:inline-block;margin:.5rem 0;color:#2563eb';
+    document.getElementById('ps_log').appendChild(dlLink);
+    document.getElementById('ps_log').appendChild(document.createTextNode('\n'));
+
+    // Regroupement des praticiens
+    setProgress('ps', 50, 'Regroupement des praticiens...');
+    const praticienMap = new Map();
+    for (const line of martiniqueLines) {
+      processPSLine(line, praticienMap, prefixes);
+    }
+
+    log('ps', `${martiniqueLines.length} lignes, ${praticienMap.size} praticiens uniques`);
+    await importPraticiensDB(praticienMap);
+  } catch (err) {
+    log('ps', 'ERREUR: ' + err.message, 'error');
+    console.error(err);
+  }
+  $btn.disabled = false;
+});
+</script>
+</body>
+</html>

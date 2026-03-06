@@ -1,0 +1,9 @@
+# Données brutes téléchargées (volumineux, régénérables)
+procdeg/data/sources/
+
+# Divers
+.claude/
+*.pyc
+__pycache__/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,72 @@
+{
+  "version": "1.0",
+  "categories": [
+    {
+      "nom": "Kinésithérapie",
+      "items": [
+        "PEC post PTH / ostéosynthèse fracture fémur",
+        "PEC post PTG",
+        "PEC post AVC",
+        "Rééducation marche / équilibre",
+        "Renforcement musculaire",
+        "Mobilisations passives",
+        "Kiné respiratoire"
+      ]
+    },
+    {
+      "nom": "Ergothérapie",
+      "items": [
+        "Rééducation membre supérieur",
+        "Rééducation négligence / cognitive",
+        "Economie rachidienne",
+        "Rééducation AVQ",
+        "VAD",
+        "Bains écossais"
+      ]
+    },
+    {
+      "nom": "Orthophonie",
+      "items": [
+        "Bilan langage",
+        "Bilan voix",
+        "Bilan déglutition",
+        "Bilan dysarthrie"
+      ]
+    },
+    {
+      "nom": "Neuropsy",
+      "items": [
+        "Bilan cognitif",
+        "PEC troubles humeur / anxiété"
+      ]
+    },
+    {
+      "nom": "APA",
+      "items": [
+        "Rééducation marche dans établissement",
+        "Escaliers",
+        "Vitesse marche / posture"
+      ]
+    },
+    {
+      "nom": "Diététique",
+      "items": [
+        "Consultation diététique"
+      ]
+    },
+    {
+      "nom": "Assistante sociale",
+      "items": [
+        "Prise en charge sociale"
+      ]
+    },
+    {
+      "nom": "Infirmier",
+      "items": [
+        "Surveillance TA / FC / Température",
+        "Surveillance glycémie",
+        "Surveillance saturation O2"
+      ]
+    }
+  ]
+}

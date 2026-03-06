@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consultation ROR / PS - Martinique</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; color: #1e293b; height: 100vh; display: flex; flex-direction: column; }
+
+/* Navigation bar */
+.tabs { display: flex; background: #1e293b; align-items: stretch; }
+.tab { padding: .75rem 1.5rem; color: #64748b; cursor: pointer; border: none; background: none; font-size: .95rem; }
+.tab.active { color: #fff; border-bottom: 2px solid #3b82f6; }
+.tab:hover { color: #e2e8f0; }
+.source-tab { font-weight: 600; font-size: .85rem; letter-spacing: .03em; text-transform: uppercase; padding: .75rem 1.2rem; }
+.source-tab.active { color: #fff; border-bottom: 2px solid #f59e0b; background: rgba(255,255,255,.05); }
+.tab-separator { width: 1px; background: #334155; margin: .5rem 0; align-self: stretch; }
+
+/* Tab content */
+.tab-content { display: none; flex: 1; overflow: hidden; }
+.tab-content.active { display: flex; flex-direction: column; }
+
+/* Search tab layout */
+#searchTab { flex-direction: row !important; }
+.search-sidebar { width: 380px; min-width: 300px; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+.search-controls { padding: .75rem; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.search-controls input[type="text"] { width: 100%; padding: .5rem .5rem .5rem 1.75rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .9rem; margin-bottom: .5rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") .5rem center no-repeat; }
+.filter-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.filter-row select { flex: 1 1 45%; min-width: 0; padding: .35rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .8rem; }
+.result-info { padding: .35rem .75rem; font-size: .8rem; color: #64748b; background: #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+.btn-reset { background: none; border: none; color: #94a3b8; cursor: default; font-size: .8rem; padding: .1rem .4rem; border-radius: 3px; }
+.btn-reset.active { color: #3b82f6; cursor: pointer; }
+.btn-reset.active:hover { background: #dbeafe; }
+.result-list { flex: 1; overflow-y: auto; }
+.result-item { padding: .6rem .75rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+.result-item:hover { background: #eff6ff; }
+.result-item.selected { background: #dbeafe; border-left: 3px solid #3b82f6; }
+.result-item .ri-main { min-width: 0; flex: 1; }
+.result-item .ri-name { font-weight: 600; font-size: .9rem; }
+.result-item .ri-sub { font-size: .8rem; color: #64748b; }
+.result-item .ri-count { font-size: .75rem; color: #64748b; white-space: nowrap; background: #f1f5f9; padding: .1rem .4rem; border-radius: 3px; margin-top: .15rem; }
+.result-item mark { background: #fef08a; color: inherit; padding: 0; border-radius: 2px; }
+
+/* Detail pane */
+.detail-pane { flex: 1; overflow-y: auto; padding: 1.5rem; }
+.detail-pane.empty { display: flex; align-items: center; justify-content: center; color: #64748b; }
+.detail-section { margin-bottom: 1.25rem; }
+.detail-section h3 { font-size: 1rem; color: #3b82f6; border-bottom: 1px solid #e2e8f0; padding-bottom: .25rem; margin-bottom: .5rem; }
+.detail-section h2 { font-size: 1.2rem; margin-bottom: .25rem; }
+.detail-grid { display: grid; grid-template-columns: 160px 1fr; gap: .25rem .75rem; font-size: .9rem; }
+.detail-grid dt { color: #64748b; font-weight: 500; }
+.detail-grid dd { color: #1e293b; }
+.badge { display: inline-block; padding: .15rem .5rem; background: #eff6ff; color: #2563eb; border-radius: 3px; font-size: .8rem; margin: .1rem; }
+
+/* Table tab */
+#tableTab { flex-direction: column !important; }
+.table-controls { padding: .75rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.table-controls label { font-size: .85rem; font-weight: 500; }
+.table-controls select, .table-controls input { padding: .35rem .5rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .85rem; }
+.table-controls button { padding: .35rem 1rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: .85rem; }
+.table-controls button:hover { background: #1d4ed8; }
+.table-wrap { flex: 1; overflow: auto; }
+table.data { width: 100%; border-collapse: collapse; font-size: .85rem; }
+table.data th { background: #f1f5f9; position: sticky; top: 0; padding: .4rem .5rem; text-align: left; cursor: pointer; user-select: none; white-space: nowrap; border-bottom: 2px solid #cbd5e1; z-index: 1; }
+table.data th:hover { background: #e2e8f0; }
+table.data th .sort-arrow { margin-left: .25rem; color: #64748b; }
+table.data th .sort-arrow.active { color: #2563eb; }
+table.data td { padding: .35rem .5rem; border-bottom: 1px solid #f1f5f9; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.data tr:nth-child(even) td { background: #fafbfc; }
+table.data tr:hover td { background: #eff6ff; cursor: pointer; }
+.col-filter { display: block; width: 100%; margin-top: .2rem; padding: .15rem .25rem; border: 1px solid #e2e8f0; border-radius: 3px; font-size: .75rem; font-weight: normal; }
+
+/* Favorites */
+.fav-star { cursor: pointer; font-size: 1.1rem; color: #cbd5e1; background: none; border: none; padding: 0; line-height: 1; }
+.fav-star:hover { color: #facc15; }
+.fav-star.active { color: #facc15; }
+.fav-filter { display: flex; align-items: center; gap: .35rem; font-size: .8rem; cursor: pointer; user-select: none; }
+.fav-filter input { cursor: pointer; }
+
+/* Pagination */
+.table-pagination { padding: .5rem .75rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: .75rem; align-items: center; justify-content: center; font-size: .85rem; }
+.table-pagination button { padding: .3rem .75rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: .8rem; }
+.table-pagination button:disabled { background: #cbd5e1; cursor: not-allowed; }
+.table-pagination button:hover:not(:disabled) { background: #1d4ed8; }
+.table-pagination select { padding: .25rem .4rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .8rem; }
+
+/* Print button */
+.btn-print { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; font-size: .85rem; }
+.btn-print:hover { background: #e2e8f0; }
+
+/* Detail header with actions */
+.detail-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.detail-actions { display: flex; gap: .5rem; align-items: center; flex-shrink: 0; }
+
+/* Empty / loading */
+.empty-results { padding: 2rem 1rem; text-align: center; color: #64748b; }
+.empty-results p:first-child { font-size: .95rem; margin-bottom: .5rem; }
+.empty-results p:last-child { font-size: .85rem; }
+.loading-msg { padding: 2rem; text-align: center; color: #64748b; font-size: .95rem; }
+
+/* ROR-specific */
+.ri-type { display: inline-block; font-size: .65rem; font-weight: 700; padding: .1rem .3rem; border-radius: 3px; margin-right: .35rem; vertical-align: middle; letter-spacing: .02em; }
+.ri-type.ej { background: #fef3c7; color: #92400e; }
+.ri-type.eg { background: #e0f2fe; color: #0369a1; }
+.link { color: #3b82f6; cursor: pointer; text-decoration: underline; }
+.link:hover { color: #1d4ed8; }
+.badge.link:hover { background: #dbeafe; }
+.fac-tree { font-size: .88rem; }
+.fac-tree ul { list-style: none; padding-left: 1.25rem; border-left: 1px solid #e2e8f0; margin: .15rem 0; }
+.fac-tree > ul { padding-left: 0; border-left: none; }
+.fac-tree li { padding: .25rem 0; }
+.fac-node { cursor: pointer; color: #1e293b; border-radius: 4px; padding: .2rem .4rem; display: inline-block; }
+.fac-node:hover { background: #dbeafe; }
+.fac-node .fac-type { font-size: .75rem; color: #64748b; margin-left: .35rem; }
+.fac-node .fac-mode { font-size: .75rem; color: #64748b; font-style: italic; margin-left: .25rem; }
+.breadcrumb { font-size: .85rem; color: #64748b; margin-bottom: .5rem; }
+.breadcrumb .link { font-size: .85rem; }
+.contacts-table { border-collapse: collapse; font-size: .85rem; margin-top: .25rem; width: 100%; }
+.contacts-table td, .contacts-table th { padding: .3rem .5rem; border: 1px solid #e2e8f0; }
+.contacts-table th { background: #f8fafc; text-align: left; font-weight: 500; white-space: nowrap; }
+.contacts-table a { color: #2563eb; text-decoration: none; }
+.contacts-table a:hover { text-decoration: underline; }
+.hours-table { border-collapse: collapse; font-size: .85rem; margin-top: .25rem; }
+.hours-table td, .hours-table th { padding: .2rem .5rem; border: 1px solid #e2e8f0; }
+.hours-table th { background: #f8fafc; text-align: left; }
+
+/* PS-specific */
+.activity-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: .75rem; margin-bottom: .5rem; }
+.activity-card h4 { font-size: .9rem; color: #1e293b; margin-bottom: .4rem; }
+.activity-card .ac-grid { display: grid; grid-template-columns: 140px 1fr; gap: .15rem .5rem; font-size: .85rem; }
+.activity-card .ac-grid dt { color: #64748b; }
+.activity-card .ac-grid dd { color: #1e293b; }
+.activity-card .ac-grid a { color: #2563eb; text-decoration: none; }
+.activity-card .ac-grid a:hover { text-decoration: underline; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  #searchTab { flex-direction: column !important; }
+  .search-sidebar { width: 100%; min-width: 0; max-height: 45vh; border-right: none; border-bottom: 1px solid #e2e8f0; }
+}
+
+/* Help panel */
+.help-trigger { margin-left: auto; color: #94a3b8; font-size: 1rem; font-weight: 700; width: 2.2rem; text-align: center; }
+.help-trigger:hover { color: #fff; }
+.help-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 998; }
+.help-backdrop.visible { display: block; }
+.help-panel { position: fixed; top: 0; right: 0; width: min(380px, 90vw); height: 100vh; background: #fff; box-shadow: -4px 0 20px rgba(0,0,0,.15); z-index: 999; transform: translateX(100%); transition: transform 250ms ease; display: flex; flex-direction: column; }
+.help-panel.open { transform: translateX(0); }
+.help-panel.closing { transform: translateX(100%); transition-duration: 200ms; }
+.help-header { display: flex; align-items: center; justify-content: space-between; padding: .6rem .75rem; background: #1e293b; color: #fff; }
+.help-header h2 { font-size: 1rem; margin: 0; }
+.help-close { background: none; border: none; color: #94a3b8; font-size: 1.2rem; cursor: pointer; padding: .2rem .4rem; border-radius: 3px; }
+.help-close:hover { color: #fff; background: rgba(255,255,255,.1); }
+.help-nav { display: flex; flex-wrap: wrap; border-bottom: 2px solid #e2e8f0; background: #f8fafc; }
+.help-nav-btn { padding: .5rem .75rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; font-size: .8rem; color: #64748b; }
+.help-nav-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
+.help-nav-btn:hover { color: #1e293b; }
+.help-body { flex: 1; overflow-y: auto; padding: .75rem 1rem; font-size: .88rem; line-height: 1.6; color: #334155; }
+.help-body h3 { font-size: .95rem; color: #1e293b; margin: .75rem 0 .35rem; border-bottom: 1px solid #e2e8f0; padding-bottom: .2rem; }
+.help-body h3:first-child { margin-top: 0; }
+.help-body p { margin: .35rem 0; }
+.help-body kbd { display: inline-block; padding: 1px 5px; font-size: .75rem; font-family: monospace; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 3px; }
+.help-body ul { padding-left: 1.25rem; margin: .25rem 0; }
+.help-body li { margin: .2rem 0; }
+.help-body code { background: #f1f5f9; padding: .1rem .3rem; border-radius: 3px; font-size: .82rem; }
+.help-body a { color: #2563eb; }
+
+@media (min-width: 769px) {
+  .help-backdrop { display: none !important; }
+}
+
+/* Print */
+@media print {
+  body { height: auto; display: block; }
+  .tabs, .search-sidebar, .table-controls, .table-pagination, .table-wrap, .btn-print, .detail-actions { display: none !important; }
+  #searchTab { display: block !important; }
+  #tableTab { display: none !important; }
+  .detail-pane { overflow: visible; padding: 1rem; }
+  .detail-pane.empty { display: none; }
+  .detail-grid dd, .detail-grid dt { color: #000; }
+  .activity-card { break-inside: avoid; }
+  table.data td { white-space: normal; max-width: none; }
+  .badge { border: 1px solid #999; background: #fff; color: #000; }
+  .fac-node { color: #000; }
+  .fav-star { display: none; }
+  a { color: #000; text-decoration: none; }
+  .help-panel, .help-backdrop { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="tabs" role="tablist">
+  <button class="tab source-tab active" data-source="ror" role="tab" aria-selected="true">ROR</button>
+  <button class="tab source-tab" data-source="ps" role="tab" aria-selected="false">PS Libre Acces</button>
+  <div class="tab-separator"></div>
+  <button class="tab view-tab active" data-tab="searchTab" role="tab" aria-selected="true" aria-controls="searchTab">Recherche</button>
+  <button class="tab view-tab" data-tab="tableTab" role="tab" aria-selected="false" aria-controls="tableTab">Tableau</button>
+  <div style="margin-left:auto;display:flex;align-items:center"><a href="import.html" class="tab" style="color:#94a3b8;text-decoration:none;font-size:.85rem">Import</a><button class="tab help-trigger" aria-label="Aide" title="Aide (F1)">?</button></div>
+</div>
+
+<!-- Search Tab -->
+<div id="searchTab" class="tab-content active" role="tabpanel">
+  <div class="search-sidebar">
+    <div class="search-controls">
+      <input type="text" id="searchInput" placeholder="Rechercher (nom, ville, adresse...)" autofocus aria-label="Rechercher">
+      <div id="filterContainer"></div>
+      <div class="filter-row" style="margin-top:.35rem">
+        <label class="fav-filter" title="N'afficher que les favoris">
+          <input type="checkbox" id="filterFavorites"> Favoris uniquement
+        </label>
+      </div>
+    </div>
+    <div class="result-info">
+      <span id="resultCount">Chargement...</span>
+      <button class="btn-reset" id="btnReset" title="Reinitialiser la recherche" aria-label="Reinitialiser la recherche">Reinitialiser</button>
+    </div>
+    <div class="result-list" id="resultList"></div>
+  </div>
+  <div class="detail-pane empty" id="detailPane">
+    <span>Selectionnez un element dans la liste</span>
+  </div>
+</div>
+
+<!-- Table Tab -->
+<div id="tableTab" class="tab-content" role="tabpanel">
+  <div class="table-controls" id="tableControls"></div>
+  <div class="table-wrap">
+    <table class="data" id="dataTable">
+      <thead id="dataHead"></thead>
+      <tbody id="dataBody"></tbody>
+    </table>
+  </div>
+  <div class="table-pagination" id="tablePagination"></div>
+</div>
+
+<!-- Help Panel -->
+<div class="help-backdrop" id="helpBackdrop"></div>
+<aside class="help-panel" id="helpPanel" aria-label="Aide">
+  <div class="help-header">
+    <h2>Aide</h2>
+    <button class="help-close" id="helpClose" aria-label="Fermer l'aide">&times;</button>
+  </div>
+  <nav class="help-nav" id="helpNav"></nav>
+  <div class="help-body" id="helpBody"></div>
+</aside>
+
+<script>
+// ═══════════════════════════════════════════════════
+// SECTION 1 : SHARED INFRASTRUCTURE
+// ═══════════════════════════════════════════════════
+
+let currentSource = 'ror'; // 'ror' or 'ps'
+let currentSearchQuery = '';
+let tablePage = 0;
+let tablePageSize = 100;
+let tableSort = { col: 0, asc: true };
+let tableColFilters = {};
+let tableCols = [];
+let tableDataCache = [];
+let tableFilteredData = [];
+let searchTimeout;
+
+// ── Escape HTML ──
+function esc(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function highlightText(text, query) {
+  if (!query || !text) return esc(text || '');
+  const escaped = esc(text);
+  const qEsc = esc(query);
+  const re = new RegExp(`(${qEsc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  return escaped.replace(re, '<mark>$1</mark>');
+}
+
+function formatDate(isoStr) {
+  if (!isoStr) return null;
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch { return isoStr; }
+}
+
+// ── Favorites ──
+function favKey() { return currentSource === 'ror' ? 'ror-favorites' : 'ps-favorites'; }
+function getFavorites() {
+  try { return JSON.parse(localStorage.getItem(favKey())) || []; } catch { return []; }
+}
+function setFavorites(favs) { localStorage.setItem(favKey(), JSON.stringify(favs)); }
+function toggleFavorite(id) {
+  const favs = getFavorites();
+  const idx = favs.indexOf(id);
+  if (idx >= 0) favs.splice(idx, 1); else favs.push(id);
+  setFavorites(favs);
+  return idx < 0;
+}
+function isFavorite(id) { return getFavorites().includes(id); }
+
+// ── DB helpers ──
+function openDB(dbName) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(dbName);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getAll(db, storeName) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ── fillSelect ──
+function fillSelect(id, valueCounts) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  const prev = sel.value;
+  const first = sel.options[0].textContent;
+  sel.innerHTML = `<option value="">${first}</option>`;
+  for (const v of Object.keys(valueCounts).sort()) {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = `${v} (${valueCounts[v]})`;
+    sel.appendChild(opt);
+  }
+  if (prev && valueCounts.hasOwnProperty(prev)) sel.value = prev;
+}
+
+// ── View tabs ──
+function switchViewTab(tabId) {
+  document.querySelectorAll('.view-tab').forEach(t => {
+    const isActive = t.dataset.tab === tabId;
+    t.classList.toggle('active', isActive);
+    t.setAttribute('aria-selected', isActive);
+  });
+  document.querySelectorAll('.tab-content').forEach(t => {
+    t.classList.toggle('active', t.id === tabId);
+  });
+}
+
+document.querySelectorAll('.view-tab').forEach(tab => {
+  tab.addEventListener('click', () => switchViewTab(tab.dataset.tab));
+});
+
+// ── Source tabs ──
+document.querySelectorAll('.source-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    if (tab.dataset.source === currentSource) return;
+    switchSource(tab.dataset.source);
+  });
+});
+
+// ── Table rendering (generic) ──
+function renderTableHead() {
+  const $head = document.getElementById('dataHead');
+  $head.innerHTML = '<tr>' + tableCols.map((c, i) =>
+    `<th data-col="${i}">
+      ${esc(c.label)} <span class="sort-arrow${tableSort.col === i ? ' active' : ''}">${tableSort.col === i ? (tableSort.asc ? '\u25B2' : '\u25BC') : '\u25B4'}</span>
+      <input class="col-filter" data-col="${i}" placeholder="Filtrer..." value="${esc(tableColFilters[i] || '')}" aria-label="Filtrer par ${esc(c.label)}">
+    </th>`
+  ).join('') + '</tr>';
+
+  $head.querySelectorAll('th').forEach(th => {
+    th.addEventListener('click', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const col = parseInt(th.dataset.col);
+      if (tableSort.col === col) tableSort.asc = !tableSort.asc;
+      else { tableSort.col = col; tableSort.asc = true; }
+      renderTableHead();
+      renderTableBody();
+    });
+  });
+
+  $head.querySelectorAll('.col-filter').forEach(inp => {
+    inp.addEventListener('input', () => {
+      tableColFilters[parseInt(inp.dataset.col)] = inp.value;
+      tablePage = 0;
+      renderTableBody();
+    });
+    inp.addEventListener('click', e => e.stopPropagation());
+  });
+}
+
+function getCellValue(row, col) {
+  const c = tableCols[col];
+  if (c.fmt) return c.fmt(row[c.key]) || '';
+  return row[c.key] || '';
+}
+
+function renderTableBody() {
+  let data = [...tableDataCache];
+
+  for (const [colStr, q] of Object.entries(tableColFilters)) {
+    if (!q) continue;
+    const col = parseInt(colStr);
+    const ql = q.toLowerCase();
+    data = data.filter(r => String(getCellValue(r, col)).toLowerCase().includes(ql));
+  }
+
+  const col = tableSort.col;
+  data.sort((a, b) => {
+    const va = String(getCellValue(a, col)).toLowerCase();
+    const vb = String(getCellValue(b, col)).toLowerCase();
+    const cmp = va.localeCompare(vb);
+    return tableSort.asc ? cmp : -cmp;
+  });
+
+  tableFilteredData = data;
+
+  const totalPages = Math.max(1, Math.ceil(data.length / tablePageSize));
+  if (tablePage >= totalPages) tablePage = totalPages - 1;
+  if (tablePage < 0) tablePage = 0;
+  const start = tablePage * tablePageSize;
+  const end = Math.min(start + tablePageSize, data.length);
+  const shown = data.slice(start, end);
+
+  document.getElementById('tableCount').textContent = `${data.length} lignes`;
+
+  const $body = document.getElementById('dataBody');
+  $body.innerHTML = shown.map((r, ri) =>
+    `<tr data-idx="${start + ri}">` + tableCols.map((_, i) => `<td title="${esc(String(getCellValue(r, i)))}">${esc(String(getCellValue(r, i)))}</td>`).join('') + '</tr>'
+  ).join('');
+
+  const $pag = document.getElementById('tablePagination');
+  if (data.length > tablePageSize) {
+    $pag.innerHTML = `
+      <button id="pagePrev" ${tablePage === 0 ? 'disabled' : ''} aria-label="Page precedente">Precedent</button>
+      <span>Page ${tablePage + 1} / ${totalPages}</span>
+      <span>(${start + 1}-${end} sur ${data.length})</span>
+      <button id="pageNext" ${tablePage >= totalPages - 1 ? 'disabled' : ''} aria-label="Page suivante">Suivant</button>
+      <select id="pageSizeSelect" aria-label="Nombre de lignes par page">
+        ${[50, 100, 200, 500].map(n => `<option value="${n}"${n === tablePageSize ? ' selected' : ''}>${n} / page</option>`).join('')}
+      </select>
+    `;
+    document.getElementById('pagePrev').addEventListener('click', () => { tablePage--; renderTableBody(); });
+    document.getElementById('pageNext').addEventListener('click', () => { tablePage++; renderTableBody(); });
+    document.getElementById('pageSizeSelect').addEventListener('change', e => {
+      tablePageSize = parseInt(e.target.value);
+      tablePage = 0;
+      renderTableBody();
+    });
+  } else {
+    $pag.innerHTML = '';
+  }
+
+  // Click on row -> show detail
+  $body.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const idx = parseInt(tr.dataset.idx);
+      const item = tableFilteredData[idx];
+      if (!item) return;
+      switchViewTab('searchTab');
+      if (currentSource === 'ror') {
+        const entity = document.getElementById('tableEntity')?.value || 'organizations';
+        if (entity === 'organizations') showOrgDetail(item);
+        else showFacDetail(item);
+      } else {
+        showPsDetail(item._prat || item);
+      }
+    });
+  });
+}
+
+// ── CSV Export ──
+function exportCSV() {
+  const data = tableFilteredData;
+  const headers = tableCols.map(c => c.label);
+  const rows = data.map(r => tableCols.map((_, i) => getCellValue(r, i)));
+  const csvContent = [headers, ...rows].map(row =>
+    row.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(',')
+  ).join('\n');
+  const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const prefix = currentSource === 'ror' ? `ror_${document.getElementById('tableEntity')?.value || 'data'}` : 'ps_martinique';
+  a.download = `${prefix}_${data.length}lignes.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Keyboard handlers ──
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === '1') { e.preventDefault(); switchViewTab('searchTab'); }
+  if (e.ctrlKey && e.key === '2') { e.preventDefault(); switchViewTab('tableTab'); }
+});
+
+// ═══════════════════════════════════════════════════
+// SECTION 2 : ROR
+// ═══════════════════════════════════════════════════
+
+let rorDb = null;
+let allOrgs = [];
+let allFacs = [];
+let allSvcs = {};
+let rorNomenclatures = {};
+let orgFacsMap = {};
+let orgById = {};
+let childOrgsMap = {};
+let orgFacNamesMap = {};
+let rorHasData = false;
+
+async function initRor() {
+  try {
+    rorDb = await openDB('ror');
+    rorDb.onversionchange = () => { rorDb.close(); rorDb = null; };
+    const storeNames = [...rorDb.objectStoreNames];
+    const required = ['organizations', 'facilities', 'services', 'nomenclatures'];
+    if (!required.every(s => storeNames.includes(s))) return;
+  } catch { return; }
+
+  const [orgs, facs, svcs, noms] = await Promise.all([
+    getAll(rorDb, 'organizations'), getAll(rorDb, 'facilities'), getAll(rorDb, 'services'), getAll(rorDb, 'nomenclatures'),
+  ]);
+
+  if (!orgs.length && !facs.length) return;
+
+  rorHasData = true;
+  allOrgs = orgs;
+  allFacs = facs;
+  for (const s of svcs) allSvcs[s.entityID] = s;
+  for (const n of noms) rorNomenclatures[n.oid] = n;
+
+  for (const o of allOrgs) orgById[o.entityID] = o;
+  for (const f of allFacs) {
+    if (f.organizationId) {
+      (orgFacsMap[f.organizationId] ||= []).push(f);
+      const names = (orgFacNamesMap[f.organizationId] ||= []);
+      if (f.name) names.push(f.name);
+    }
+  }
+  for (const o of allOrgs) {
+    if (o.parentOrganizationId) {
+      (childOrgsMap[o.parentOrganizationId] ||= []).push(o);
+    }
+  }
+}
+
+function populateRorFilters() {
+  const commune = document.getElementById('filterCommune')?.value || '';
+  const type = document.getElementById('filterType')?.value || '';
+  const champ = document.getElementById('filterChamp')?.value || '';
+  const mode = document.getElementById('filterMode')?.value || '';
+  const activity = document.getElementById('filterActivity')?.value || '';
+  const territoire = document.getElementById('filterTerritoire')?.value || '';
+
+  // OrgIds having facilities matching facility-level filters (all applied)
+  function facOrgIds() {
+    if (!champ && !mode && !activity) return null;
+    const s = new Set();
+    for (const f of allFacs) {
+      if (champ && f.typeActivity !== champ) continue;
+      if (mode && f.careMode !== mode) continue;
+      if (activity && !(f.serviceIds || []).some(sid => allSvcs[sid]?.label === activity)) continue;
+      if (f.organizationId) s.add(f.organizationId);
+    }
+    return s;
+  }
+  const facIds = facOrgIds();
+
+  // Org-level facet: exclude one org filter, apply all facility filters
+  function orgFacet(field, excl) {
+    const counts = {};
+    for (const o of allOrgs) {
+      if (excl !== 'commune' && commune && o.commune !== commune) continue;
+      if (excl !== 'type' && type && o.categorie !== type) continue;
+      if (excl !== 'territoire' && territoire && o.territoireSante !== territoire) continue;
+      if (facIds && !facIds.has(o.entityID)) continue;
+      const v = o[field];
+      if (v) counts[v] = (counts[v] || 0) + 1;
+    }
+    return counts;
+  }
+
+  // OrgIds matching all org-level filters (shared for facility facets)
+  let orgIdsForFac = null;
+  if (commune || type || territoire) {
+    orgIdsForFac = new Set();
+    for (const o of allOrgs) {
+      if (commune && o.commune !== commune) continue;
+      if (type && o.categorie !== type) continue;
+      if (territoire && o.territoireSante !== territoire) continue;
+      orgIdsForFac.add(o.entityID);
+    }
+  }
+
+  // Facility-level facet: exclude one facility filter, apply all org filters
+  function facFacet(excl, extractFn) {
+    const counts = {};
+    for (const f of allFacs) {
+      if (orgIdsForFac && !orgIdsForFac.has(f.organizationId)) continue;
+      if (excl !== 'champ' && champ && f.typeActivity !== champ) continue;
+      if (excl !== 'mode' && mode && f.careMode !== mode) continue;
+      if (excl !== 'activity' && activity && !(f.serviceIds || []).some(sid => allSvcs[sid]?.label === activity)) continue;
+      extractFn(f, counts);
+    }
+    return counts;
+  }
+
+  fillSelect('filterCommune', orgFacet('commune', 'commune'));
+  fillSelect('filterType', orgFacet('categorie', 'type'));
+  fillSelect('filterTerritoire', orgFacet('territoireSante', 'territoire'));
+  fillSelect('filterChamp', facFacet('champ', (f, c) => { if (f.typeActivity) c[f.typeActivity] = (c[f.typeActivity] || 0) + 1; }));
+  fillSelect('filterMode', facFacet('mode', (f, c) => { if (f.careMode) c[f.careMode] = (c[f.careMode] || 0) + 1; }));
+  fillSelect('filterActivity', facFacet('activity', (f, c) => {
+    for (const sid of (f.serviceIds || [])) {
+      const svc = allSvcs[sid];
+      if (svc?.label) c[svc.label] = (c[svc.label] || 0) + 1;
+    }
+  }));
+}
+
+function runRorSearch() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  currentSearchQuery = q;
+  const commune = document.getElementById('filterCommune')?.value || '';
+  const type = document.getElementById('filterType')?.value || '';
+  const champ = document.getElementById('filterChamp')?.value || '';
+  const mode = document.getElementById('filterMode')?.value || '';
+  const activity = document.getElementById('filterActivity')?.value || '';
+  const territoire = document.getElementById('filterTerritoire')?.value || '';
+  const showFavsOnly = document.getElementById('filterFavorites').checked;
+
+  document.getElementById('btnReset').classList.toggle('active', hasActiveFilters());
+
+  let facFilterOrgIds = null;
+  if (champ || mode || activity) {
+    facFilterOrgIds = new Set();
+    for (const f of allFacs) {
+      if (champ && f.typeActivity !== champ) continue;
+      if (mode && f.careMode !== mode) continue;
+      if (activity) {
+        const hasAct = (f.serviceIds || []).some(sid => {
+          const svc = allSvcs[sid];
+          return svc?.label === activity;
+        });
+        if (!hasAct) continue;
+      }
+      if (f.organizationId) facFilterOrgIds.add(f.organizationId);
+    }
+  }
+
+  const results = [];
+  const favorites = showFavsOnly ? getFavorites() : null;
+
+  for (const o of allOrgs) {
+    if (showFavsOnly && !favorites.includes(o.entityID)) continue;
+    if (commune && o.commune !== commune) continue;
+    if (type && o.categorie !== type) continue;
+    if (territoire && o.territoireSante !== territoire) continue;
+    if (facFilterOrgIds && !facFilterOrgIds.has(o.entityID)) continue;
+    if (q) {
+      const hay = [o.name, o.commune, o.address?.street, o.address?.city, o.finess, o.otherName]
+        .filter(Boolean).join(' ').toLowerCase();
+      const facNames = (orgFacNamesMap[o.entityID] || []).join(' ').toLowerCase();
+      if (!hay.includes(q) && !facNames.includes(q)) continue;
+      o._matchedFac = !hay.includes(q) && facNames.includes(q);
+    } else {
+      o._matchedFac = false;
+    }
+    results.push(o);
+  }
+
+  results.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  document.getElementById('resultCount').textContent = `${results.length} organisation(s)`;
+  renderRorResults(results);
+}
+
+function renderRorResults(results) {
+  const $list = document.getElementById('resultList');
+  $list.innerHTML = '';
+
+  if (!results.length) {
+    $list.innerHTML = `<div class="empty-results"><p>Aucun resultat</p><p>Essayez avec d'autres termes ou reinitialiser les filtres.</p></div>`;
+    return;
+  }
+
+  const q = currentSearchQuery;
+  const favs = getFavorites();
+
+  for (const o of results) {
+    const facCount = (orgFacsMap[o.entityID] || []).length;
+    const childOrgCount = (childOrgsMap[o.entityID] || []).length;
+    const isEJ = !o.parentOrganizationId;
+    const isEG = !!o.parentOrganizationId;
+    const isFav = favs.includes(o.entityID);
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    div.dataset.id = o.entityID;
+
+    let facMatchHtml = '';
+    if (o._matchedFac && q) {
+      const matched = (orgFacNamesMap[o.entityID] || []).find(n => n.toLowerCase().includes(q));
+      if (matched) facMatchHtml = `<br><span style="color:#2563eb;font-size:.78rem">Offre : ${highlightText(matched, q)}</span>`;
+    }
+
+    const typeBadge = isEJ && childOrgCount ? `<span class="ri-type ej">EJ</span>` : isEG ? `<span class="ri-type eg">EG</span>` : '';
+    const countBadge = facCount ? `<span class="ri-count">${facCount} offre${facCount > 1 ? 's' : ''}</span>` : '';
+    const subParts = [o.commune, o.categorie].filter(Boolean).join(' - ');
+    const addr = o.address ? [o.address.street, o.address.postCode, o.address.city].filter(Boolean).join(', ') : '';
+    const starHtml = `<button class="fav-star${isFav ? ' active' : ''}" data-fav-id="${esc(o.entityID)}" title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${isFav ? '\u2605' : '\u2606'}</button>`;
+
+    div.innerHTML = `<div class="ri-main">
+        <div class="ri-name">${typeBadge}${highlightText(o.name, q)}</div>
+        <div class="ri-sub">${highlightText(subParts, q)}${addr && q && addr.toLowerCase().includes(q) ? '<br>' + highlightText(addr, q) : ''}${facMatchHtml}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:end;gap:.15rem">
+        ${starHtml}
+        ${countBadge}
+      </div>`;
+
+    div.querySelector('.fav-star').addEventListener('click', e => {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const nowFav = toggleFavorite(o.entityID);
+      btn.classList.toggle('active', nowFav);
+      btn.textContent = nowFav ? '\u2605' : '\u2606';
+      const detailStar = document.querySelector('#detailPane .fav-star');
+      if (detailStar && detailStar.dataset.favId === o.entityID) {
+        detailStar.classList.toggle('active', nowFav);
+        detailStar.textContent = nowFav ? '\u2605' : '\u2606';
+      }
+    });
+
+    div.addEventListener('click', () => {
+      $list.querySelector('.selected')?.classList.remove('selected');
+      div.classList.add('selected');
+      showOrgDetail(o);
+    });
+    $list.appendChild(div);
+  }
+}
+
+// ── ROR Contacts ──
+function renderContacts(contacts) {
+  if (!contacts?.length) return '<em>Aucun</em>';
+  const rows = [];
+  for (const c of contacts) {
+    for (const p of c.points) {
+      if (!p.value) continue;
+      let valHtml = esc(p.value);
+      if (p.typeCode === '2' || p.typeCode === '1') {
+        valHtml = `<a href="tel:${esc(p.value.replace(/\s/g, ''))}">${esc(p.value)}</a>`;
+      } else if (p.typeCode === '3') {
+        valHtml = `<a href="mailto:${esc(p.value)}">${esc(p.value)}</a>`;
+      } else if (p.typeCode === '5') {
+        valHtml = `<a href="${esc(p.value.startsWith('http') ? p.value : 'https://' + p.value)}" target="_blank">${esc(p.value)}</a>`;
+      }
+      rows.push(`<tr><td>${esc(c.nature || '')}</td><td>${esc(p.type || '')}</td><td>${valHtml}</td></tr>`);
+    }
+  }
+  if (!rows.length) return '<em>Aucun</em>';
+  return `<table class="contacts-table"><tr><th>Nature</th><th>Canal</th><th>Valeur</th></tr>${rows.join('')}</table>`;
+}
+
+function formatAddress(addr, commune) {
+  if (!addr && !commune) return '-';
+  const parts = [];
+  if (addr?.street) parts.push(addr.street);
+  if (addr?.postCode || addr?.city) parts.push([addr.postCode, addr.city].filter(Boolean).join(' '));
+  if (commune && commune !== addr?.city) parts.push(`(${commune})`);
+  return parts.join(', ') || '-';
+}
+
+// ── Facility tree ──
+function renderFacTree(facs, query) {
+  const byId = {};
+  for (const f of facs) byId[f.entityID] = f;
+  const hl = text => highlightText(text, query);
+  const children = {};
+  const roots = [];
+  for (const f of facs) {
+    if (f.parentFacilityId && byId[f.parentFacilityId]) {
+      (children[f.parentFacilityId] ||= []).push(f);
+    } else {
+      roots.push(f);
+    }
+  }
+  function renderNode(f) {
+    const kids = children[f.entityID] || [];
+    const modeInfo = f.careMode && f.careMode !== 'null' ? `<span class="fac-mode">${hl(f.careMode)}</span>` : '';
+    const childrenHtml = kids.length ? `<ul>${kids.map(renderNode).join('')}</ul>` : '';
+    return `<li><span class="fac-node" data-fac-id="${esc(f.entityID)}">
+      ${hl(f.name)}<span class="fac-type">${esc(f.typeOrgInterne || '')}</span>${modeInfo}
+    </span>${childrenHtml}</li>`;
+  }
+  return `<div class="fac-tree"><ul>${roots.map(renderNode).join('')}</ul></div>`;
+}
+
+function bindFacLinks(container) {
+  container.querySelectorAll('[data-fac-id]').forEach(el => {
+    el.addEventListener('click', () => {
+      const fac = allFacs.find(f => f.entityID === el.dataset.facId);
+      if (fac) showFacDetail(fac);
+    });
+  });
+}
+
+function bindOrgLinks(container) {
+  container.querySelectorAll('[data-org-id]').forEach(el => {
+    el.addEventListener('click', () => {
+      const org = orgById[el.dataset.orgId];
+      if (org) showOrgDetail(org);
+    });
+  });
+}
+
+// ── Detail: Organization ──
+function showOrgDetail(o) {
+  const $p = document.getElementById('detailPane');
+  $p.classList.remove('empty');
+  const q = currentSearchQuery;
+  const h = text => highlightText(text, q);
+  const isFav = isFavorite(o.entityID);
+  const contactsHtml = renderContacts(o.contacts);
+  const orgFacs = orgFacsMap[o.entityID] || [];
+  const facsHtml = orgFacs.length ? renderFacTree(orgFacs, q) : '<em>Aucune offre</em>';
+  const isEG = !!o.parentOrganizationId;
+  const parentOrg = isEG ? orgById[o.parentOrganizationId] : null;
+  const childOrgs = childOrgsMap[o.entityID] || [];
+
+  const breadcrumb = parentOrg
+    ? `<div class="breadcrumb"><span class="link" data-org-id="${esc(parentOrg.entityID)}">${esc(parentOrg.name)}</span> <span style="color:#64748b">(EJ)</span> &rsaquo; ${esc(o.name)} <span style="color:#64748b">(EG)</span></div>`
+    : '';
+
+  const typeBadge = childOrgs.length
+    ? `<span class="ri-type ej" style="font-size:.75rem">Entite juridique</span>`
+    : isEG ? `<span class="ri-type eg" style="font-size:.75rem">Entite geographique</span>` : '';
+
+  const childOrgsHtml = childOrgs.length
+    ? `<div class="detail-section">
+        <h3>Structures geographiques (${childOrgs.length})</h3>
+        <div class="fac-tree"><ul>${childOrgs
+          .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+          .map(c => {
+            const cFacs = (orgFacsMap[c.entityID] || []).length;
+            return `<li><span class="fac-node" data-org-id="${esc(c.entityID)}">
+              ${h(c.name)}<span class="fac-type">${h(c.categorie || '')}</span>
+              ${cFacs ? `<span class="fac-mode">${cFacs} offre${cFacs > 1 ? 's' : ''}</span>` : ''}
+            </span></li>`;
+          }).join('')}
+        </ul></div>
+      </div>` : '';
+
+  const lastUpdatedHtml = o.lastUpdated ? `<dt>Derniere MAJ</dt><dd>${esc(formatDate(o.lastUpdated))}</dd>` : '';
+  const territoireHtml = o.territoireSante ? `<dt>Territoire de sante</dt><dd>${h(o.territoireSante)}</dd>` : '';
+  const starHtml = `<button class="fav-star${isFav ? ' active' : ''}" data-fav-id="${esc(o.entityID)}" title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${isFav ? '\u2605' : '\u2606'}</button>`;
+
+  $p.innerHTML = `
+    <div class="detail-section">
+      ${breadcrumb}
+      <div class="detail-header">
+        <div>
+          <h2>${h(o.name)}</h2>
+          <div style="font-size:.85rem;color:#64748b">${typeBadge} ${h(o.categorie || '')}</div>
+        </div>
+        <div class="detail-actions">
+          ${starHtml}
+          <button class="btn-print" onclick="window.print()" aria-label="Imprimer la fiche">Imprimer</button>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <h3>Identite</h3>
+      <dl class="detail-grid">
+        <dt>ID</dt><dd>${h(o.entityID)}</dd>
+        <dt>FINESS</dt><dd>${h(o.finess || '-')}</dd>
+        <dt>SIREN</dt><dd>${h(o.siren || '-')}</dd>
+        <dt>ID Structure</dt><dd>${h(o.structId || '-')}</dd>
+        <dt>Statut juridique</dt><dd>${h(o.statutJur || '-')}</dd>
+        <dt>Statut</dt><dd>${h(o.status || '-')}</dd>
+        <dt>Date creation</dt><dd>${esc(o.creationDate || '-')}</dd>
+        ${territoireHtml}
+        ${lastUpdatedHtml}
+      </dl>
+    </div>
+    <div class="detail-section">
+      <h3>Adresse</h3>
+      <p style="font-size:.9rem">${h(formatAddress(o.address, o.commune))}</p>
+    </div>
+    <div class="detail-section">
+      <h3>Contacts</h3>
+      ${contactsHtml}
+    </div>
+    ${childOrgsHtml}
+    <div class="detail-section">
+      <h3>Offres de soins (${orgFacs.length})</h3>
+      ${facsHtml}
+    </div>
+  `;
+
+  $p.querySelector('.fav-star').addEventListener('click', e => {
+    const btn = e.currentTarget;
+    const nowFav = toggleFavorite(o.entityID);
+    btn.classList.toggle('active', nowFav);
+    btn.textContent = nowFav ? '\u2605' : '\u2606';
+    const listStar = document.querySelector(`.result-item .fav-star[data-fav-id="${CSS.escape(o.entityID)}"]`);
+    if (listStar) {
+      listStar.classList.toggle('active', nowFav);
+      listStar.textContent = nowFav ? '\u2605' : '\u2606';
+    }
+  });
+
+  bindFacLinks($p);
+  bindOrgLinks($p);
+}
+
+// ── Detail: Facility ──
+function showFacDetail(f) {
+  const $p = document.getElementById('detailPane');
+  $p.classList.remove('empty');
+  const q = currentSearchQuery;
+  const h = text => highlightText(text, q);
+  const org = orgById[f.organizationId];
+
+  const services = (f.serviceIds || []).map(sid => allSvcs[sid]).filter(Boolean);
+  const servicesHtml = services.length ? services.map(s =>
+    `<span class="badge">${h(s.label || s.code)}</span>`
+  ).join(' ') : '<em>Aucun</em>';
+
+  const contactsHtml = renderContacts(f.contacts);
+
+  const hoursHtml = f.hours?.length ? `<table class="hours-table">
+    <tr><th>Jour</th><th>Debut</th><th>Fin</th><th>Type</th></tr>
+    ${f.hours.filter(hr => hr.open).map(hr =>
+      `<tr><td>${esc(hr.day)}</td><td>${esc(hr.begin)}</td><td>${esc(hr.end)}</td><td>${esc(hr.type || '')}</td></tr>`
+    ).join('')}
+  </table>` : '<em>Non renseigne</em>';
+
+  const zonesHtml = f.interventionZones?.length ? f.interventionZones.map(z =>
+    `<span class="badge">${h(z.label || z.code)} (${esc(z.type || '')})</span>`
+  ).join(' ') : '<em>Non renseigne</em>';
+
+  const breadcrumb = org
+    ? `<div class="breadcrumb"><span class="link" data-org-id="${esc(org.entityID)}">${esc(org.name)}</span> &rsaquo; ${esc(f.name)}</div>`
+    : '';
+
+  const lastUpdatedHtml = f.lastUpdated ? `<dt>Derniere MAJ</dt><dd>${esc(formatDate(f.lastUpdated))}</dd>` : '';
+
+  $p.innerHTML = `
+    <div class="detail-section">
+      ${breadcrumb}
+      <div class="detail-header">
+        <div>
+          <h2>${h(f.name)}</h2>
+          <div style="font-size:.85rem;color:#64748b">${h(f.typeOrgInterne || '')} ${f.typeActivity ? '- ' + h(f.typeActivity) : ''}</div>
+        </div>
+        <div class="detail-actions">
+          <button class="btn-print" onclick="window.print()" aria-label="Imprimer la fiche">Imprimer</button>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <h3>Identite</h3>
+      <dl class="detail-grid">
+        <dt>ID</dt><dd>${h(f.entityID)}</dd>
+        <dt>Mode PEC</dt><dd>${h(f.careMode || '-')}</dd>
+        <dt>Categorie org</dt><dd>${h(f.facilityType || '-')}</dd>
+        <dt>Statut</dt><dd>${h(f.status || '-')}</dd>
+        <dt>Unite sensible</dt><dd>${esc(f.sensitiveUnit || '-')}</dd>
+        <dt>Date creation</dt><dd>${esc(f.creationDate || '-')}</dd>
+        ${lastUpdatedHtml}
+      </dl>
+    </div>
+    <div class="detail-section">
+      <h3>Public cible</h3>
+      <dl class="detail-grid">
+        <dt>Age min</dt><dd>${esc(f.ageMin || '-')}</dd>
+        <dt>Age max</dt><dd>${esc(f.ageMax || '-')}</dd>
+      </dl>
+    </div>
+    <div class="detail-section">
+      <h3>Adresse</h3>
+      <p style="font-size:.9rem">${h(formatAddress(f.address, f.commune))}</p>
+    </div>
+    <div class="detail-section">
+      <h3>Contacts</h3>
+      ${contactsHtml}
+    </div>
+    <div class="detail-section">
+      <h3>Activites operationnelles (${services.length})</h3>
+      ${servicesHtml}
+    </div>
+    <div class="detail-section">
+      <h3>Horaires</h3>
+      ${hoursHtml}
+    </div>
+    <div class="detail-section">
+      <h3>Zone d'intervention</h3>
+      ${zonesHtml}
+    </div>
+  `;
+
+  bindOrgLinks($p);
+}
+
+// ── ROR Table columns ──
+const ORG_COLS = [
+  { key: 'name', label: 'Nom' },
+  { key: 'finess', label: 'FINESS' },
+  { key: 'siren', label: 'SIREN' },
+  { key: 'categorie', label: 'Categorie' },
+  { key: 'statutJur', label: 'Statut juridique' },
+  { key: 'commune', label: 'Commune' },
+  { key: 'address', label: 'Adresse', fmt: v => v ? [v.street, v.postCode, v.city].filter(Boolean).join(', ') : '' },
+  { key: 'status', label: 'Statut' },
+];
+
+const FAC_COLS = [
+  { key: 'name', label: 'Nom' },
+  { key: 'typeOrgInterne', label: 'Type org interne' },
+  { key: 'typeActivity', label: 'Champ activite' },
+  { key: 'careMode', label: 'Mode PEC' },
+  { key: 'commune', label: 'Commune' },
+  { key: 'ageMin', label: 'Age min' },
+  { key: 'ageMax', label: 'Age max' },
+  { key: 'facilityType', label: 'Categorie org' },
+  { key: 'status', label: 'Statut' },
+];
+
+// ═══════════════════════════════════════════════════
+// SECTION 3 : PS
+// ═══════════════════════════════════════════════════
+
+let psDb = null;
+let allPraticiens = [];
+let psHasData = false;
+
+async function initPs() {
+  try {
+    psDb = await openDB('ps');
+    psDb.onversionchange = () => { psDb.close(); psDb = null; };
+    const storeNames = [...psDb.objectStoreNames];
+    if (!storeNames.includes('praticiens')) return;
+  } catch { return; }
+
+  const praticiens = await getAll(psDb, 'praticiens');
+  if (!praticiens.length) return;
+
+  psHasData = true;
+  allPraticiens = praticiens;
+}
+
+function populatePsFilters() {
+  const profession = document.getElementById('filterProfession')?.value || '';
+  const commune = document.getElementById('filterCommune')?.value || '';
+  const savoirFaire = document.getElementById('filterSavoirFaire')?.value || '';
+  const mode = document.getElementById('filterMode')?.value || '';
+  const secteur = document.getElementById('filterSecteur')?.value || '';
+
+  // Profession facet: apply all activite-level filters, exclude profession
+  const profCounts = {};
+  for (const p of allPraticiens) {
+    if (commune || savoirFaire || mode || secteur) {
+      const hasMatch = p.activites.some(a =>
+        (!commune || a.commune === commune) &&
+        (!savoirFaire || a.savoirFaire === savoirFaire) &&
+        (!mode || a.modeExercice === mode) &&
+        (!secteur || a.secteurActivite === secteur)
+      );
+      if (!hasMatch) continue;
+    }
+    if (p.profession) profCounts[p.profession] = (profCounts[p.profession] || 0) + 1;
+  }
+
+  // Activite-level facet: apply profession + other activite filters, exclude one
+  function activiteFacet(excl, field) {
+    const counts = {};
+    for (const p of allPraticiens) {
+      if (profession && p.profession !== profession) continue;
+      const vals = new Set();
+      for (const a of p.activites) {
+        if (excl !== 'commune' && commune && a.commune !== commune) continue;
+        if (excl !== 'savoirFaire' && savoirFaire && a.savoirFaire !== savoirFaire) continue;
+        if (excl !== 'mode' && mode && a.modeExercice !== mode) continue;
+        if (excl !== 'secteur' && secteur && a.secteurActivite !== secteur) continue;
+        if (a[field]) vals.add(a[field]);
+      }
+      for (const v of vals) counts[v] = (counts[v] || 0) + 1;
+    }
+    return counts;
+  }
+
+  fillSelect('filterProfession', profCounts);
+  fillSelect('filterCommune', activiteFacet('commune', 'commune'));
+  fillSelect('filterSavoirFaire', activiteFacet('savoirFaire', 'savoirFaire'));
+  fillSelect('filterMode', activiteFacet('mode', 'modeExercice'));
+  fillSelect('filterSecteur', activiteFacet('secteur', 'secteurActivite'));
+}
+
+function runPsSearch() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  currentSearchQuery = q;
+  const profession = document.getElementById('filterProfession')?.value || '';
+  const commune = document.getElementById('filterCommune')?.value || '';
+  const savoirFaire = document.getElementById('filterSavoirFaire')?.value || '';
+  const mode = document.getElementById('filterMode')?.value || '';
+  const secteur = document.getElementById('filterSecteur')?.value || '';
+  const showFavsOnly = document.getElementById('filterFavorites').checked;
+
+  document.getElementById('btnReset').classList.toggle('active', hasActiveFilters());
+
+  const results = [];
+  const favorites = showFavsOnly ? getFavorites() : null;
+
+  for (const p of allPraticiens) {
+    if (showFavsOnly && !favorites.includes(p.identifiantPP)) continue;
+    if (profession && p.profession !== profession) continue;
+
+    if (commune || savoirFaire || mode || secteur) {
+      const hasMatch = p.activites.some(a =>
+        (!commune || a.commune === commune) &&
+        (!savoirFaire || a.savoirFaire === savoirFaire) &&
+        (!mode || a.modeExercice === mode) &&
+        (!secteur || a.secteurActivite === secteur)
+      );
+      if (!hasMatch) continue;
+    }
+
+    if (q) {
+      const hay = [p.nom, p.prenom, p.profession, p.commune].concat(
+        p.activites.flatMap(a => [a.commune, a.raisonSociale, a.enseigne, a.finessSite, a.finessEJ])
+      ).filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+
+    results.push(p);
+  }
+
+  results.sort((a, b) => (a.nom || '').localeCompare(b.nom || '') || (a.prenom || '').localeCompare(b.prenom || ''));
+  document.getElementById('resultCount').textContent = `${results.length} praticien(s)`;
+  renderPsResults(results);
+}
+
+function renderPsResults(results) {
+  const $list = document.getElementById('resultList');
+  $list.innerHTML = '';
+
+  if (!results.length) {
+    $list.innerHTML = `<div class="empty-results"><p>Aucun resultat</p><p>Essayez avec d'autres termes ou reinitialiser les filtres.</p></div>`;
+    return;
+  }
+
+  const q = currentSearchQuery;
+  const favs = getFavorites();
+
+  for (const p of results) {
+    const communes = [...new Set(p.activites.map(a => a.commune).filter(Boolean))];
+    const isFav = favs.includes(p.identifiantPP);
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    div.dataset.id = p.identifiantPP;
+
+    const actCount = p.activites.length;
+    const countBadge = actCount > 1 ? `<span class="ri-count">${actCount} activites</span>` : '';
+    const starHtml = `<button class="fav-star${isFav ? ' active' : ''}" data-fav-id="${esc(p.identifiantPP)}" title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${isFav ? '\u2605' : '\u2606'}</button>`;
+
+    div.innerHTML = `<div class="ri-main">
+        <div class="ri-name">${highlightText((p.civilite ? p.civilite + ' ' : '') + p.nom + ' ' + p.prenom, q)}</div>
+        <div class="ri-sub">${highlightText(p.profession, q)} &mdash; ${highlightText(communes.join(', '), q)}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:end;gap:.15rem">
+        ${starHtml}
+        ${countBadge}
+      </div>`;
+
+    div.querySelector('.fav-star').addEventListener('click', e => {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const nowFav = toggleFavorite(p.identifiantPP);
+      btn.classList.toggle('active', nowFav);
+      btn.textContent = nowFav ? '\u2605' : '\u2606';
+      const detailStar = document.querySelector('#detailPane .fav-star');
+      if (detailStar && detailStar.dataset.favId === p.identifiantPP) {
+        detailStar.classList.toggle('active', nowFav);
+        detailStar.textContent = nowFav ? '\u2605' : '\u2606';
+      }
+    });
+
+    div.addEventListener('click', () => {
+      $list.querySelector('.selected')?.classList.remove('selected');
+      div.classList.add('selected');
+      showPsDetail(p);
+    });
+    $list.appendChild(div);
+  }
+}
+
+function showPsDetail(p) {
+  const $p = document.getElementById('detailPane');
+  $p.classList.remove('empty');
+  const q = currentSearchQuery;
+  const h = text => highlightText(text, q);
+  const isFav = isFavorite(p.identifiantPP);
+
+  const starHtml = `<button class="fav-star${isFav ? ' active' : ''}" data-fav-id="${esc(p.identifiantPP)}" title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${isFav ? '\u2605' : '\u2606'}</button>`;
+
+  const activitesHtml = p.activites.map((a, i) => {
+    const addrParts = [a.adresse, a.codePostal, a.commune].filter(Boolean);
+    const tel1 = a.telephone ? `<dt>Telephone</dt><dd><a href="tel:${esc(a.telephone.replace(/\s/g, ''))}">${esc(a.telephone)}</a></dd>` : '';
+    const tel2 = a.telephone2 ? `<dt>Telephone 2</dt><dd><a href="tel:${esc(a.telephone2.replace(/\s/g, ''))}">${esc(a.telephone2)}</a></dd>` : '';
+    const emailHtml = a.email ? `<dt>Email</dt><dd><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></dd>` : '';
+    const finess = [
+      a.finessSite ? `Site: ${esc(a.finessSite)}` : '',
+      a.finessEJ ? `EJ: ${esc(a.finessEJ)}` : '',
+    ].filter(Boolean).join(' / ');
+
+    return `<div class="activity-card">
+      <h4>Activite ${i + 1}${a.savoirFaire ? ' — ' + h(a.savoirFaire) : ''}</h4>
+      <dl class="ac-grid">
+        ${a.typeSavoirFaire ? `<dt>Type savoir-faire</dt><dd>${h(a.typeSavoirFaire)}</dd>` : ''}
+        ${a.modeExercice ? `<dt>Mode exercice</dt><dd>${h(a.modeExercice)}</dd>` : ''}
+        ${a.role ? `<dt>Role</dt><dd>${esc(a.role)}</dd>` : ''}
+        ${a.raisonSociale ? `<dt>Structure</dt><dd>${h(a.raisonSociale)}</dd>` : ''}
+        ${a.enseigne && a.enseigne !== a.raisonSociale ? `<dt>Enseigne</dt><dd>${h(a.enseigne)}</dd>` : ''}
+        ${addrParts.length ? `<dt>Adresse</dt><dd>${h(addrParts.join(', '))}</dd>` : ''}
+        ${finess ? `<dt>FINESS</dt><dd>${esc(finess)}</dd>` : ''}
+        ${a.siret ? `<dt>SIRET</dt><dd>${esc(a.siret)}</dd>` : ''}
+        ${a.idStructure ? `<dt>ID Structure</dt><dd>${esc(a.idStructure)}</dd>` : ''}
+        ${tel1}${tel2}${emailHtml}
+        ${a.secteurActivite ? `<dt>Secteur activite</dt><dd>${h(a.secteurActivite)}</dd>` : ''}
+      </dl>
+    </div>`;
+  }).join('');
+
+  $p.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-header">
+        <div>
+          <h2>${h(p.nom)} ${h(p.prenom)}</h2>
+          <div style="font-size:.85rem;color:#64748b">${h(p.profession)}</div>
+        </div>
+        <div class="detail-actions">
+          ${starHtml}
+          <button class="btn-print" onclick="window.print()" aria-label="Imprimer la fiche">Imprimer</button>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <h3>Identite</h3>
+      <dl class="detail-grid">
+        <dt>Identifiant PP</dt><dd>${esc(p.identifiantPP)}</dd>
+        <dt>ID national</dt><dd>${esc(p.idNational)}</dd>
+        <dt>Civilite</dt><dd>${esc(p.civilite)}</dd>
+        <dt>Categorie professionnelle</dt><dd>${esc(p.categorie)}</dd>
+      </dl>
+    </div>
+    <div class="detail-section">
+      <h3>Activites (${p.activites.length})</h3>
+      ${activitesHtml}
+    </div>
+  `;
+
+  $p.querySelector('.fav-star').addEventListener('click', e => {
+    const btn = e.currentTarget;
+    const nowFav = toggleFavorite(p.identifiantPP);
+    btn.classList.toggle('active', nowFav);
+    btn.textContent = nowFav ? '\u2605' : '\u2606';
+    const listStar = document.querySelector(`.result-item .fav-star[data-fav-id="${CSS.escape(p.identifiantPP)}"]`);
+    if (listStar) {
+      listStar.classList.toggle('active', nowFav);
+      listStar.textContent = nowFav ? '\u2605' : '\u2606';
+    }
+  });
+}
+
+// ── PS Table columns ──
+const PS_TABLE_COLS = [
+  { key: 'nom', label: 'Nom' },
+  { key: 'prenom', label: 'Prenom' },
+  { key: 'profession', label: 'Profession' },
+  { key: 'savoirFaire', label: 'Savoir-faire' },
+  { key: 'commune', label: 'Commune' },
+  { key: 'modeExercice', label: 'Mode exercice' },
+  { key: 'raisonSociale', label: 'Structure' },
+  { key: 'secteurActivite', label: 'Secteur' },
+];
+
+function buildPsTableData() {
+  const rows = [];
+  for (const p of allPraticiens) {
+    for (const a of p.activites) {
+      rows.push({
+        identifiantPP: p.identifiantPP,
+        nom: p.nom,
+        prenom: p.prenom,
+        profession: p.profession,
+        savoirFaire: a.savoirFaire,
+        commune: a.commune,
+        modeExercice: a.modeExercice,
+        raisonSociale: a.raisonSociale,
+        secteurActivite: a.secteurActivite,
+        _prat: p,
+      });
+    }
+  }
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════
+// SECTION 4 : DISPATCH
+// ═══════════════════════════════════════════════════
+
+function buildFilterHTML(source) {
+  if (source === 'ror') {
+    return `
+      <div class="filter-row">
+        <select id="filterCommune" aria-label="Filtrer par commune"><option value="">Commune</option></select>
+        <select id="filterType" aria-label="Filtrer par type d'organisation"><option value="">Type organisation</option></select>
+      </div>
+      <div class="filter-row" style="margin-top:.35rem">
+        <select id="filterChamp" aria-label="Filtrer par champ d'activite"><option value="">Champ d'activite</option></select>
+        <select id="filterMode" aria-label="Filtrer par mode de prise en charge"><option value="">Mode de prise en charge</option></select>
+        <select id="filterActivity" aria-label="Filtrer par activite operationnelle"><option value="">Activite operationnelle</option></select>
+      </div>
+      <div class="filter-row" style="margin-top:.35rem">
+        <select id="filterTerritoire" aria-label="Filtrer par territoire de sante"><option value="">Territoire de sante</option></select>
+      </div>`;
+  } else {
+    return `
+      <div class="filter-row">
+        <select id="filterProfession" aria-label="Filtrer par profession"><option value="">Profession</option></select>
+        <select id="filterCommune" aria-label="Filtrer par commune"><option value="">Commune</option></select>
+      </div>
+      <div class="filter-row" style="margin-top:.35rem">
+        <select id="filterSavoirFaire" aria-label="Filtrer par savoir-faire"><option value="">Savoir-faire</option></select>
+        <select id="filterMode" aria-label="Filtrer par mode d'exercice"><option value="">Mode d'exercice</option></select>
+        <select id="filterSecteur" aria-label="Filtrer par secteur d'activite"><option value="">Secteur d'activite</option></select>
+      </div>`;
+  }
+}
+
+function buildTableControlsHTML(source) {
+  if (source === 'ror') {
+    return `
+      <label>Afficher :</label>
+      <select id="tableEntity" aria-label="Choisir le type d'entite">
+        <option value="organizations">Organisations</option>
+        <option value="facilities">Offres de soins</option>
+      </select>
+      <button id="btnExport" aria-label="Exporter en CSV">Exporter CSV</button>
+      <span id="tableCount" style="font-size:.85rem;color:#64748b"></span>`;
+  } else {
+    return `
+      <label>Activites denormalisees (1 ligne = 1 activite)</label>
+      <button id="btnExport" aria-label="Exporter en CSV">Exporter CSV</button>
+      <span id="tableCount" style="font-size:.85rem;color:#64748b"></span>`;
+  }
+}
+
+function hasActiveFilters() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (q) return true;
+  if (document.getElementById('filterFavorites').checked) return true;
+  // Check all selects in the filter container
+  for (const sel of document.getElementById('filterContainer').querySelectorAll('select')) {
+    if (sel.value) return true;
+  }
+  return false;
+}
+
+function bindFilterListeners() {
+  for (const sel of document.getElementById('filterContainer').querySelectorAll('select')) {
+    sel.addEventListener('change', runSearch);
+  }
+}
+
+function resetFilters() {
+  document.getElementById('searchInput').value = '';
+  for (const sel of document.getElementById('filterContainer').querySelectorAll('select')) {
+    sel.value = '';
+  }
+  document.getElementById('filterFavorites').checked = false;
+  runSearch();
+  document.getElementById('searchInput').focus();
+}
+
+function runSearch() {
+  populateFilters();
+  if (currentSource === 'ror') runRorSearch();
+  else runPsSearch();
+}
+
+function populateFilters() {
+  if (currentSource === 'ror') populateRorFilters();
+  else populatePsFilters();
+}
+
+function loadTable() {
+  tableSort = { col: 0, asc: true };
+  tableColFilters = {};
+  tablePage = 0;
+
+  if (currentSource === 'ror') {
+    const entity = document.getElementById('tableEntity')?.value || 'organizations';
+    tableCols = entity === 'organizations' ? ORG_COLS : FAC_COLS;
+    tableDataCache = entity === 'organizations' ? allOrgs : allFacs;
+  } else {
+    tableCols = PS_TABLE_COLS;
+    tableDataCache = buildPsTableData();
+  }
+
+  renderTableHead();
+  renderTableBody();
+}
+
+function switchSource(source) {
+  currentSource = source;
+
+  // Update source tabs
+  document.querySelectorAll('.source-tab').forEach(t => {
+    const isActive = t.dataset.source === source;
+    t.classList.toggle('active', isActive);
+    t.setAttribute('aria-selected', isActive);
+  });
+
+  // Check if source has data
+  const hasData = source === 'ror' ? rorHasData : psHasData;
+
+  // Reset state
+  currentSearchQuery = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchInput').placeholder = source === 'ror'
+    ? 'Rechercher (nom, ville, adresse...)'
+    : 'Rechercher (nom, commune, structure, FINESS...)';
+
+  // Rebuild filters
+  document.getElementById('filterContainer').innerHTML = buildFilterHTML(source);
+  document.getElementById('filterFavorites').checked = false;
+
+  // Rebuild table controls
+  document.getElementById('tableControls').innerHTML = buildTableControlsHTML(source);
+  document.getElementById('btnExport').addEventListener('click', exportCSV);
+  if (source === 'ror' && document.getElementById('tableEntity')) {
+    document.getElementById('tableEntity').addEventListener('change', loadTable);
+  }
+
+  // Clear detail
+  const $p = document.getElementById('detailPane');
+  $p.classList.add('empty');
+  $p.innerHTML = '<span>Selectionnez un element dans la liste</span>';
+
+  document.getElementById('btnReset').classList.remove('active');
+
+  if (!hasData) {
+    showEmptyAlert(source);
+    return;
+  }
+
+  // Populate and run
+  populateFilters();
+  bindFilterListeners();
+  runSearch();
+  loadTable();
+}
+
+function showEmptyAlert(source) {
+  document.getElementById('resultCount').textContent = '';
+  document.getElementById('resultList').innerHTML = '';
+  const $p = document.getElementById('detailPane');
+  $p.classList.remove('empty');
+  const label = source === 'ror' ? 'ROR' : 'PS';
+  $p.innerHTML = `<div style="text-align:center;padding:3rem 1rem">
+    <h2 style="margin-bottom:.75rem;color:#1e293b">Base de donnees vide</h2>
+    <p style="color:#64748b;margin-bottom:1rem">Aucune donnee ${esc(label)} n'a ete importee dans IndexedDB.</p>
+    <a href="import.html" style="display:inline-block;padding:.6rem 1.5rem;background:#2563eb;color:#fff;border-radius:4px;text-decoration:none;font-size:.95rem">Ouvrir l'import</a>
+  </div>`;
+}
+
+// ── Event listeners ──
+const $searchInput = document.getElementById('searchInput');
+
+$searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(runSearch, 200);
+});
+
+$searchInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($searchInput.value) { $searchInput.value = ''; runSearch(); }
+    return;
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const first = document.getElementById('resultList').querySelector('.result-item');
+    if (first) first.click();
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const $list = document.getElementById('resultList');
+    const items = [...$list.querySelectorAll('.result-item')];
+    if (!items.length) return;
+    const cur = $list.querySelector('.selected');
+    let idx = cur ? items.indexOf(cur) : -1;
+    idx = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+    items[idx].click();
+    items[idx].scrollIntoView({ block: 'nearest' });
+  }
+});
+
+document.getElementById('filterFavorites').addEventListener('change', runSearch);
+document.getElementById('btnReset').addEventListener('click', resetFilters);
+
+// ── Help Panel ──
+const helpContent = {
+  'Vue d\'ensemble': `
+    <h3>Qu'est-ce que RORPS ?</h3>
+    <p><strong>ROR</strong> = Repertoire Operationnel des Ressources : organisations de sante, offres de soins, services.</p>
+    <p><strong>PS</strong> = Praticiens de Sante : professionnels en exercice (medecins, infirmiers, kinesitherapeutes...).</p>
+    <h3>Fonctionnement</h3>
+    <p>Les donnees sont importees depuis <a href="https://www.data.gouv.fr" target="_blank">data.gouv.fr</a>, stockees localement dans IndexedDB. La consultation fonctionne entierement hors ligne apres l'import.</p>
+    <h3>Navigation</h3>
+    <p>La barre en haut permet de choisir :</p>
+    <ul>
+      <li><strong>Source</strong> : ROR ou PS (onglets jaunes)</li>
+      <li><strong>Vue</strong> : Recherche ou Tableau (onglets bleus)</li>
+    </ul>
+  `,
+  'Sources de donnees': `
+    <h3>ROR</h3>
+    <p>Donnees du Repertoire Operationnel des Ressources, format ZIP contenant un XML CSD (Care Services Discovery).</p>
+    <p>Disponible sur <a href="https://www.data.gouv.fr/datasets/offres-de-sante-sanitaire-medico-social-et-de-ville-en-france-metropolitaine-et-drom-1" target="_blank">data.gouv.fr — ROR</a>.</p>
+    <h3>PS Libre Acces</h3>
+    <p>Annuaire des professionnels de sante, fichier pipe-separated (~760 Mo).</p>
+    <p>Disponible sur <a href="https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps" target="_blank">data.gouv.fr — Annuaire PS</a>.</p>
+    <p>Le <strong>filtrage est configurable par prefixes de code commune</strong> (ex : 972 pour Martinique, 973 pour Guyane). Plusieurs prefixes peuvent etre combines.</p>
+    <h3>Nomenclatures</h3>
+    <p>Fichier JSON contenant les codes et libelles des nomenclatures ROR. Necessaire pour l'import ROR.</p>
+    <p>Import et mise a jour via la page <a href="import.html">Import</a>.</p>
+  `,
+  'Recherche': `
+    <h3>Recherche textuelle</h3>
+    <p>Saisissez un terme dans le champ de recherche : nom, ville, adresse, FINESS, code postal...</p>
+    <h3>Filtres a facettes</h3>
+    <p>Les menus deroulants sous la recherche permettent de filtrer par categorie, commune, etc. Les options s'adaptent dynamiquement aux autres filtres actifs.</p>
+    <h3>Favoris</h3>
+    <p>Cliquez sur l'etoile a cote d'un resultat pour le marquer en favori. Les favoris sont stockes dans le navigateur (localStorage). Cochez "Favoris uniquement" pour ne voir que vos favoris.</p>
+    <h3>Fiche detaillee</h3>
+    <p>Cliquez sur un resultat pour afficher sa fiche. Pour le ROR, l'arborescence organisation/offres/services est navigable. Un fil d'Ariane permet de remonter la hierarchie.</p>
+    <p>Utilisez le bouton d'impression pour imprimer la fiche affichee.</p>
+  `,
+  'Tableau': `
+    <h3>Affichage tabulaire</h3>
+    <p>Cliquez sur un en-tete de colonne pour trier. Les filtres texte sous chaque colonne permettent un filtrage par colonne.</p>
+    <h3>Pagination</h3>
+    <p>Naviguez entre les pages avec les boutons en bas. Choisissez le nombre de lignes par page.</p>
+    <h3>Export CSV</h3>
+    <p>Cliquez sur "Exporter CSV" pour telecharger les donnees filtrees.</p>
+    <h3>ROR : choix d'entite</h3>
+    <p>En mode ROR, un selecteur permet de basculer entre Organisations et Offres de soins.</p>
+  `,
+  'Raccourcis': `
+    <h3>Raccourcis clavier</h3>
+    <ul>
+      <li><kbd>Ctrl</kbd>+<kbd>1</kbd> : aller a la Recherche</li>
+      <li><kbd>Ctrl</kbd>+<kbd>2</kbd> : aller au Tableau</li>
+      <li><kbd>Entree</kbd> : ouvrir le premier resultat</li>
+      <li><kbd>&#8593;</kbd> <kbd>&#8595;</kbd> : naviguer dans les resultats</li>
+      <li><kbd>Escape</kbd> : effacer la recherche / fermer l'aide</li>
+      <li><kbd>F1</kbd> : ouvrir / fermer l'aide</li>
+    </ul>
+  `
+};
+
+function initHelpPanel() {
+  const panel = document.getElementById('helpPanel');
+  const backdrop = document.getElementById('helpBackdrop');
+  const nav = document.getElementById('helpNav');
+  const body = document.getElementById('helpBody');
+  const sections = Object.keys(helpContent);
+  let currentSection = sections[0];
+
+  // Build nav buttons
+  sections.forEach(name => {
+    const btn = document.createElement('button');
+    btn.className = 'help-nav-btn';
+    btn.textContent = name;
+    btn.addEventListener('click', () => showSection(name));
+    nav.appendChild(btn);
+  });
+
+  function showSection(name) {
+    currentSection = name;
+    body.innerHTML = helpContent[name];
+    nav.querySelectorAll('.help-nav-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent === name);
+    });
+  }
+
+  function openHelp() {
+    showSection(currentSection);
+    panel.classList.remove('closing');
+    panel.classList.add('open');
+    backdrop.classList.add('visible');
+  }
+
+  function closeHelp() {
+    panel.classList.add('closing');
+    panel.classList.remove('open');
+    backdrop.classList.remove('visible');
+    setTimeout(() => panel.classList.remove('closing'), 200);
+  }
+
+  function toggleHelp() {
+    panel.classList.contains('open') ? closeHelp() : openHelp();
+  }
+
+  document.querySelector('.help-trigger').addEventListener('click', toggleHelp);
+  document.getElementById('helpClose').addEventListener('click', closeHelp);
+  backdrop.addEventListener('click', closeHelp);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      toggleHelp();
+    }
+    if (e.key === 'Escape' && panel.classList.contains('open')) {
+      e.stopPropagation();
+      closeHelp();
+    }
+  });
+}
+
+// ── Init ──
+async function init() {
+  document.getElementById('resultCount').textContent = 'Chargement...';
+  document.getElementById('resultList').innerHTML = '<div class="loading-msg">Chargement de la base...</div>';
+
+  initHelpPanel();
+  await Promise.all([initRor(), initPs()]);
+
+  // Determine initial source from hash or data availability
+  const hash = location.hash.replace('#', '');
+  let initialSource;
+  if (hash === 'ps' || hash === 'ror') {
+    initialSource = hash;
+  } else if (rorHasData) {
+    initialSource = 'ror';
+  } else if (psHasData) {
+    initialSource = 'ps';
+  } else {
+    initialSource = 'ror';
+  }
+
+  switchSource(initialSource);
+}
+
+init();
+</script>
+</body>
+</html>
