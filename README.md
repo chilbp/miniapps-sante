@@ -1,11 +1,13 @@
 # Miniapps santé
 
+> **Beta** — Ces applications sont en cours de développement. Des bugs et des changements sont à prévoir.
+
 Applications web autonomes fonctionnant **100 % hors-ligne** dans le navigateur (compatible `file://`). Les données sont stockées localement dans IndexedDB.
 
-| App | Description |
-|-----|-------------|
-| [procdeg](procdeg/) | Gestion de prescriptions médicales (médicaments BDPM + actes de soins) |
-| [rorps](rorps/) | Consultation du Répertoire Opérationnel des Ressources et des Professionnels de Santé |
+| App | Statut | Description |
+|-----|--------|-------------|
+| [procdeg](procdeg/) | Beta | Gestion de prescriptions médicales (médicaments BDPM + actes de soins) |
+| [rorps](rorps/) | Beta | Consultation du Répertoire Opérationnel des Ressources et des Professionnels de Santé |
 
 ## Prérequis
 
